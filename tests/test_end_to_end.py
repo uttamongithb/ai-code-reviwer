@@ -1,0 +1,122 @@
+"""Full reviews in real containers. Skipped when no container engine is running."""
+
+import json
+import os
+import shutil
+import subprocess
+
+import pytest
+
+from conftest import EXAMPLE, git
+from patchproof.cli import main
+
+DOCKER = os.environ.get("PATCHPROOF_DOCKER", "docker")
+REAL_DOCKER = "PATCHPROOF_DOCKER" not in os.environ
+AVAILABLE = shutil.which(DOCKER) and subprocess.run([DOCKER, "version"], capture_output=True).returncode == 0
+# CI sets this so that a missing engine is an error, not a silent skip.
+REQUIRED = os.environ.get("PATCHPROOF_REQUIRE_CONTAINER") == "1"
+
+pytestmark = [pytest.mark.container,
+              pytest.mark.skipif(not AVAILABLE and not REQUIRED, reason="no container engine")]
+AT_EXPIRY = "tests/test_auth.py::test_token_is_invalid_at_expiry"
+
+
+@pytest.fixture
+def check(tmp_path, capsys):
+    def check(repo, diff, *args):
+        code = main(["check", "--repo", str(repo), "--diff", str(diff), "--json",
+                     "--output", str(tmp_path / "report.md"), *args])
+        captured = capsys.readouterr()
+        return code, json.loads(captured.out) if captured.out else captured.err
+    return check
+
+
+@pytest.mark.parametrize("name, target, code, rule", [
+    ("fixed", AT_EXPIRY, 3, 7),
+    ("not-fixed", AT_EXPIRY, 2, 3),
+    ("breaks-another-test", AT_EXPIRY, 2, 3),
+    ("no-new-test", "tests/test_auth.py::test_token_is_invalid_after_expiry", 1, 4),
+    ("does-not-apply", AT_EXPIRY, 2, 1),
+])
+def test_token_expiry_example(check, token_repo, name, target, code, rule):
+    head = git(token_repo, "rev-parse", "HEAD")
+    actual, data = check(token_repo, EXAMPLE / f"diffs/{name}.diff", "--target", target, "--repeat", "1")
+    assert (actual, data["verdict"]["rule"]) == (code, rule), data
+    assert git(token_repo, "status", "--porcelain") == ""
+    assert git(token_repo, "rev-parse", "HEAD") == head
+
+
+PROBE = '''
+import os, socket
+import pytest
+
+def test_no_network():
+    with pytest.raises(OSError):
+        socket.create_connection(("1.1.1.1", 443), timeout=3)
+
+def test_host_environment_is_hidden():
+    assert "PATCHPROOF_TEST_SECRET" not in os.environ
+
+def test_system_files_are_read_only():
+    with pytest.raises(OSError):
+        open("/usr/local/probe", "w")
+
+def test_no_docker_socket():
+    assert not os.path.exists("/var/run/docker.sock")
+
+def test_no_capabilities():
+    status = open("/proc/self/status").read()
+    assert "CapEff:\\t0000000000000000" in status
+    assert "NoNewPrivs:\\t1" in status
+
+def test_workspace_is_writable():
+    open("/work/probe", "w").close()
+'''
+LIMITS = '''
+def test_not_root():
+    assert os.getuid() != 0
+
+def test_memory_and_process_limits():
+    assert int(open("/sys/fs/cgroup/memory.max").read()) == 1024 ** 3
+    assert int(open("/sys/fs/cgroup/pids.max").read()) == 256
+'''
+
+
+def test_isolation(check, make_repo, make_diff, tmp_path, monkeypatch):
+    monkeypatch.setenv("PATCHPROOF_TEST_SECRET", "hidden")
+    repo = make_repo({"app.py": "x = 1\n", "tests/test_probe.py": PROBE + (LIMITS if REAL_DOCKER else "")})
+    diff = tmp_path / "x.diff"
+    diff.write_bytes(make_diff(repo, {"app.py": "x = 2\n"}))
+    _, data = check(repo, diff, "--repeat", "1")
+    assert data["tests"] and all(row["after"] == "passed" for row in data["tests"]), data["tests"]
+
+
+def test_endless_test_is_stopped(check, make_repo, make_diff, tmp_path):
+    repo = make_repo({"app.py": "x = 1\n", "tests/test_app.py": "import app\ndef test_x():\n    while app.x == 2: pass\n"})
+    diff = tmp_path / "x.diff"
+    diff.write_bytes(make_diff(repo, {"app.py": "x = 2\n"}))
+    code, data = check(repo, diff, "--repeat", "1", "--timeout", "15",
+                       "--test-command", "python -m pytest")
+    assert (code, data["verdict"]["rule"]) == (3, 2)
+    assert any(step["timed_out"] for step in data["run"]["steps"])
+    names = subprocess.run([DOCKER, "ps", "-a", "--format", "{{.Names}}"], capture_output=True, text=True).stdout
+    assert "patchproof-run-" not in names
+
+
+def test_dependencies_are_installed_before_the_network_is_removed(check, make_repo, make_diff, tmp_path):
+    repo = make_repo({"app.py": "x = 1\n", "requirements.txt": "iniconfig\nsix\n",
+                      "tests/test_app.py": "import six\ndef test_x(): pass\n"})
+    diff = tmp_path / "x.diff"
+    diff.write_bytes(make_diff(repo, {"app.py": "x = 2\n"}))
+    _, data = check(repo, diff, "--repeat", "1")
+    assert data["checks"][1]["status"] == "PASS"
+    assert any(item.startswith("six==") for item in data["run"]["environment"]["packages"])
+
+
+def test_files_generated_by_the_install_are_kept(check, make_repo, make_diff, tmp_path):
+    repo = make_repo({"app.py": "x = 1\n", "tests/test_app.py": "import generated\ndef test_x(): pass\n"})
+    diff = tmp_path / "x.diff"
+    diff.write_bytes(make_diff(repo, {"app.py": "x = 2\n"}))
+    _, data = check(repo, diff, "--repeat", "1", "--install", "echo y=1 > generated.py",
+                    "--test-command", "python -m pytest")
+    assert data["checks"][1]["status"] == "PASS", data

@@ -1,7 +1,7 @@
 # PatchProof — Product Requirements Document (PRD)
 
 **Version:** 0.2  
-**Status:** Proposed — not implemented  
+**Status:** Phase 1 built (Checks 1 and 2); the rest is proposed  
 **Owner:** Uttam Kumar Bhartiya  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md)
 

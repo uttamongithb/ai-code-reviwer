@@ -1,7 +1,7 @@
 # PatchProof — Product Documentation
 
 **Version:** 0.2  
-**Status:** Proposed — not implemented  
+**Status:** Phase 1 built (Checks 1 and 2); the rest is proposed  
 **Owner:** Uttam Kumar Bhartiya  
 
 ## Product one-liner
@@ -25,4 +25,4 @@ The MVP is limited to **local Python repositories that use `pytest`**, a **comma
 
 ## Claim guardrail
 
-These documents describe a proposed product. No feature, benchmark result, user count, security property, or performance level may be described as achieved until it has been implemented and measured.
+These documents describe the full planned product. See the [main README](../README.md) for what works today. No feature, benchmark result, user count, security property, or performance level may be described as achieved until it has been implemented and measured.

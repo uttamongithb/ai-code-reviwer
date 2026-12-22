@@ -1,7 +1,7 @@
 # PatchProof — End Goal and Success Metrics
 
 **Document version:** 0.2  
-**Status:** Proposed — not implemented  
+**Status:** Phase 1 built (Checks 1 and 2); the rest is proposed  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [Design System](03_Design_System.md) · [PRD](04_PRD.md)
 
 ## 1. Product end goal
