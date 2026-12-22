@@ -2,7 +2,6 @@
 
 **Document version:** 0.1  
 **Status:** Proposed  
-**Related documents:** [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md) · [PRD](04_PRD.md)
 
 ## 1. Elevator pitch
 
@@ -90,7 +89,7 @@ A synthetic public Python repository contains a token-expiry bug and a failing t
 | **Transparent evaluation** | Publishes a ten-case benchmark with denominators, failures, and limitations rather than a single impressive accuracy number. |
 | **Defensible engineering** | Gives the builder concrete parsing, retrieval, diff, sandbox, database, and UI decisions to explain in an interview. |
 
-## 7. Four-week MVP scope
+## 7. MVP scope
 
 ### Included
 
