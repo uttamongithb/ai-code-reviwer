@@ -70,6 +70,11 @@ def pytest_command(command: str) -> list[str]:
     ]
 
 
+def stop_at_first_failure(command: list[str]) -> list[str]:
+    """One failing test is enough to show that a break was caught."""
+    return [*command[:-1], "--maxfail=1"]
+
+
 def default_install(tree: Path) -> str:
     """Pick install commands from the files in the repository."""
     steps = []
@@ -174,7 +179,8 @@ class Engine:
             raise SetupError("The installed files could not be read.", log)
         return destination
 
-    def _isolated(self, image: str, command: list[str], options: list[str]) -> tuple[int | None, str]:
+    def _isolated(self, image: str, command: list[str], options: list[str],
+                  timeout: float | None = None) -> tuple[int | None, str]:
         name = f"patchproof-run-{uuid.uuid4().hex[:12]}"
         limits = self.limits
         full = [
@@ -190,7 +196,7 @@ class Engine:
         ]
         code: int | None = None
         try:
-            code, log = _capture(full, limits.timeout)
+            code, log = _capture(full, timeout or limits.timeout)
             return code, log
         finally:
             if code is None:  # Timed out or interrupted: the container may still be alive.
@@ -204,14 +210,35 @@ class Engine:
         code, output = self._isolated(image, ["python", "--version"], [])
         return output.strip() if code == 0 else "unknown"
 
-    def run_tests(self, image: str, tree: Path, scratch: Path, command: list[str], label: str) -> TestRun:
-        """Run the tests on a fresh copy of tree."""
+    def run_tests(
+        self, image: str, tree: Path, scratch: Path, command: list[str], label: str, *,
+        trace: dict[str, list[int]] | None = None, select: list[str] | None = None,
+        replace: dict[str, bytes] | None = None, timeout: float | None = None,
+    ) -> TestRun:
+        """Run the tests on a fresh copy of tree.
+
+        trace: changed lines to watch. select: the only tests to run.
+        replace: file contents to swap in, used for deliberate breaks.
+        """
+        timeout = timeout or self.limits.timeout
         work, results = scratch / "work", scratch / "results"
         shutil.copytree(tree, work, symlinks=True)
         if image in self._installed:
             original, installed = self._installed[image]
             add_generated_files(installed, original, work)
+        for name, content in (replace or {}).items():
+            (work / name).write_bytes(content)
         results.mkdir()
+        inputs = scratch / "inputs"
+        inputs.mkdir()
+        options = []
+        if trace is not None:
+            watched = {f"/work/{name}": lines for name, lines in trace.items()}
+            (inputs / "trace.json").write_text(json.dumps(watched), encoding="utf-8")
+            options += ["--env", "PATCHPROOF_TRACE=/patchproof-inputs/trace.json"]
+        if select is not None:
+            (inputs / "select.json").write_text(json.dumps(select), encoding="utf-8")
+            options += ["--env", "PATCHPROOF_SELECT=/patchproof-inputs/select.json"]
         if _container_user() == NOBODY:
             _open_permissions(work)
             results.chmod(0o777)
@@ -221,14 +248,15 @@ class Engine:
                 "--volume", f"{work}:/work",
                 "--volume", f"{results}:/patchproof-results",
                 "--volume", f"{PLUGIN_DIR}:/patchproof-plugin:ro",
-                "--workdir", "/work",
+                "--volume", f"{inputs}:/patchproof-inputs:ro",
+                "--workdir", "/work", *options,
                 "--env", "PYTHONPATH=/patchproof-plugin",
                 "--env", "PATCHPROOF_RESULTS=/patchproof-results/results.json",
-            ])
+            ], timeout)
             run = TestRun(label, exit_code=code, log=log, duration=time.monotonic() - started)
             if code is None:
                 run.timed_out = True
-                run.problem = (f"Tests timed out after {self.limits.timeout:g} seconds. "
+                run.problem = (f"Tests timed out after {timeout:g} seconds. "
                                "Increase --timeout or choose fewer tests.")
             else:
                 read_results(results / "results.json", run)
@@ -248,6 +276,8 @@ def add_generated_files(installed: Path, original: Path, work: Path) -> None:
     The installed files are untrusted: links are never followed, and nothing is overwritten.
     """
     for entry in os.scandir(installed):
+        if entry.name == "__pycache__":
+            continue  # Compiled copies of the old source.
         source, target = Path(entry.path), work / entry.name
         if entry.is_dir(follow_symlinks=False):
             if target.is_symlink() or (target.exists() and not target.is_dir()):
@@ -294,6 +324,9 @@ def read_results(path: Path, run: TestRun) -> None:
             raise ValueError("unexpected test outcome")
         run.outcomes = {clean_text(str(key)): value for key, value in outcomes.items()}
         run.collection_errors = [clean_text(str(item)) for item in errors]
+        run.hits = {str(place).removeprefix("/work/"): [clean_text(str(test)) for test in tests]
+                    for place, tests in dict(data.get("hits") or {}).items()}
+        run.trace_problem = clean_text(str(data.get("trace_problem") or ""))
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         run.problem = f"pytest stopped before reporting results (exit code {run.exit_code})."
         return

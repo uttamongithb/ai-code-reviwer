@@ -32,17 +32,25 @@ def decide(evidence: Evidence) -> Verdict:
     if reasons:
         return Verdict(WEAK, 4, reasons)
 
-    if evidence.lost_tests:
-        return Verdict(WEAK, 5, [
-            f"{name} passed before the patch and no longer runs ({now})."
-            for name, (_, now) in evidence.lost_tests.items()
-        ])
+    reasons = [f"{name} passed before the patch and no longer runs ({now})."
+               for name, (_, now) in evidence.lost_tests.items()]
+    reasons += [f"A test was weakened: {item}." for item in evidence.weakened]
+    if reasons:
+        return Verdict(WEAK, 5, reasons)
 
-    # Rules 6 to 8 need checks that are not built yet, so Strong is out of reach for now.
-    if evidence.not_available:
+    if evidence.not_run_lines:
+        return Verdict(WEAK, 6, [f"No test runs the changed code at {place}."
+                                 for place in evidence.not_run_lines])
+
+    total = evidence.breaks_caught + evidence.breaks_not_caught
+    if evidence.breaks_problem or not total:
         return Verdict(INCONCLUSIVE, 7, [
             "The bug was reproduced and fixed, and no original test broke.",
-            "How much the tests prove is still unknown, because these checks are not built yet: "
-            + ", ".join(evidence.not_available) + ".",
+            evidence.breaks_problem or "No deliberate break gave a usable result.",
         ])
-    return Verdict(STRONG, 9, ["All checks support this patch. This is not a guarantee of correctness."])
+    summary = (f"The tests caught {evidence.breaks_caught} of {total} deliberate breaks "
+               f"({evidence.threshold:.0%} needed, a limit that is not calibrated yet).")
+    if evidence.breaks_caught / total < evidence.threshold:
+        return Verdict(WEAK, 8, [summary])
+    return Verdict(STRONG, 9, [
+        "All checks support this patch. This is not a guarantee of correctness.", summary])

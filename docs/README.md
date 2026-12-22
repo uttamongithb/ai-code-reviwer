@@ -1,7 +1,7 @@
 # PatchProof — Product Documentation
 
 **Version:** 0.2  
-**Status:** Phase 1 built (Checks 1 and 2); the rest is proposed  
+**Status:** Phases 1 and 2 built (all four checks); the experiment is not done yet  
 **Owner:** Uttam Kumar Bhartiya  
 
 ## Product one-liner

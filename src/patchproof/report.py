@@ -76,8 +76,8 @@ def to_dict(report: Report) -> dict:
         "verdict": {**asdict(report.verdict), "exit_code": EXIT_CODES[report.verdict.value]},
         "checks": [{**asdict(check), "duration": round(check.duration, 2)} for check in report.checks],
         "tests": report.tests,
-        "test_changes": [],
-        "breaks": [],
+        "test_changes": report.test_changes,
+        "breaks": report.breaks,
         "not_checked": report.not_checked,
         "notes": report.notes,
         "next_step": report.next_step,
@@ -104,7 +104,8 @@ def _block(text: str, language: str = "text") -> str:
 def markdown(report: Report) -> str:
     verdict = report.verdict
     # Reasons, findings, and notes can contain test names, so they are shown as code.
-    out = [f"# PatchProof: {verdict.value}", "", *(f"- {_code(item)}" for item in verdict.reasons),
+    out = [f"# PatchProof: {verdict.value}", "",
+           *(f"- {_code(item)}" for item in _first(verdict.reasons, MAX_ROWS)),
            "", "## Checks", "", "| Check | Status | Result | Time |", "|---|---|---|---|"]
     out += [
         f"| {check.name} | {check.status} | {_code(check.summary)} | "
@@ -114,6 +115,17 @@ def markdown(report: Report) -> str:
         if check.findings:
             out += ["", f"### {check.name}", "",
                     *(f"- {_code(item)}" for item in _first(check.findings, MAX_ROWS))]
+    if report.breaks:
+        rows = sorted(report.breaks, key=lambda row: row["result"] != "not caught")
+        out += ["", "## Deliberate breaks", "",
+                "PatchProof made small changes to the patched lines to see if any test would notice.", "",
+                "| Place | Original | Changed to | Result |", "|---|---|---|---|"]
+        out += [f"| {_code(row['file'] + ':' + str(row['line']))} | {_code(row['original'])} | "
+                f"{_code(row['changed'])} | {row['result']} |" for row in rows[:MAX_ROWS]]
+        if len(rows) > MAX_ROWS:
+            out += ["", f"{len(rows) - MAX_ROWS} more breaks are not shown."]
+        out += ["", "Some breaks do not change behavior, so no test can catch them. "
+                "Read the missed ones before you judge the tests."]
     if report.tests:
         # Changed results first, then the rest.
         rows = sorted(report.tests, key=lambda row: row["before"] == row["after"])
@@ -134,6 +146,7 @@ def markdown(report: Report) -> str:
         f"- Test command: {_code(settings['test_command'])}",
         *(f"- Target: {_code(target)}" for target in settings["targets"]),
         f"- Runs of each version: {settings['repeat']}",
+        f"- Breaks that must be caught: {settings['threshold']:.0%} (uncalibrated)",
         f"- Environment: PatchProof {environment['patchproof']}, "
         f"{environment.get('python', 'Python ' + settings['python'])}",
         f"- Started: {report.started_at}",

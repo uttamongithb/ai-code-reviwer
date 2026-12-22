@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-SCHEMA_VERSION = "0.1"
+SCHEMA_VERSION = "0.2"
 
 STRONG = "STRONG"
 WEAK = "WEAK"
@@ -33,6 +33,8 @@ class TestRun:
     timed_out: bool = False
     problem: str | None = None  # Set when the run gave no usable results.
     log: str = ""
+    hits: dict[str, list[str]] = field(default_factory=dict)  # "path:line": tests that ran it
+    trace_problem: str = ""
 
     def outcome(self, test_id: str) -> str:
         """Return the outcome, counting a file that failed to load as an error."""
@@ -74,7 +76,12 @@ class Evidence:
     targets: list[TargetResult] = field(default_factory=list)
     regressions: dict[str, tuple[str, str]] = field(default_factory=dict)
     lost_tests: dict[str, tuple[str, str]] = field(default_factory=dict)
-    not_available: list[str] = field(default_factory=list)
+    weakened: list[str] = field(default_factory=list)
+    not_run_lines: list[str] = field(default_factory=list)  # Changed code that no test ran.
+    breaks_problem: str | None = None  # Why Check 4 has no usable result.
+    breaks_caught: int = 0
+    breaks_not_caught: int = 0
+    threshold: float = 0.8
 
 
 @dataclass
@@ -99,6 +106,8 @@ class Report:
     environment: dict = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     not_checked: list[dict] = field(default_factory=list)
+    test_changes: list[dict] = field(default_factory=list)
+    breaks: list[dict] = field(default_factory=list)
     verdict: Verdict | None = None
     next_step: str = ""
     started_at: str = ""

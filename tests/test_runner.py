@@ -9,7 +9,7 @@ from patchproof.container import Limits, SetupError
 from patchproof.models import TestRun, UserError
 from patchproof.runner import review
 
-FILES = {"app.py": "value = 1\n", "tests/test_app.py": "def test_old(): pass\n"}
+FILES = {"app.py": "value = 1\n", "tests/test_app.py": "def test_old(): pass\n"}  # "2" marks the new source.
 CHANGES = {"app.py": "value = 2\n", "tests/test_app.py": "def test_old(): pass\ndef test_new(): pass\n"}
 OLD, NEW = "tests/test_app.py::test_old", "tests/test_app.py::test_new"
 
@@ -19,8 +19,11 @@ class FakeEngine:
 
     limits = Limits()
 
-    def __init__(self, results=None, build_error=False):
+    def __init__(self, results=None, build_error=False, traced=None, broken=None):
         self.results, self.build_error, self.built = results or {}, build_error, 0
+        self.traced = {"hits": {"app.py:1": [NEW]}} if traced is None else traced
+        self.broken = broken or {"outcomes": {NEW: "failed"}}
+        self.selected = []
 
     def check(self):
         pass
@@ -37,12 +40,17 @@ class FakeEngine:
     def packages(self, image):
         return ["pytest==9"]
 
-    def run_tests(self, image, tree, scratch, command, label):
+    def run_tests(self, image, tree, scratch, command, label, *, trace=None, select=None,
+                  replace=None, timeout=None):
+        if replace:
+            self.selected.append(select)
+            return TestRun(label, **{"exit_code": 1, **self.broken})
         source = "new" if "2" in (tree / "app.py").read_text() else "old"
         tests = "new" if "test_new" in (tree / "tests/test_app.py").read_text() else "old"
         scripted = self.results[source, tests]
         result = scripted.pop(0) if len(scripted) > 1 else scripted[0]
-        return TestRun(label, **{"exit_code": 0, **result})
+        extra = self.traced if trace else {}
+        return TestRun(label, **{"exit_code": 0, **result, **extra})
 
     def clean_up(self):
         pass
@@ -59,13 +67,13 @@ def good_results():
 
 @pytest.fixture
 def run(make_repo, make_diff):
-    def run(results=None, targets=(NEW,), changes=CHANGES, engine=None):
+    def run(results=None, targets=(NEW,), changes=CHANGES, engine=None, **options):
         repo = make_repo(FILES)
         return review(
             repo=repo, base="HEAD", diff_data=make_diff(repo, changes), diff_name="x.diff",
             test_command="pytest", targets=list(targets),
             engine=engine or FakeEngine(results or good_results()),
-            repeat=2, python="3.12", install=None,
+            repeat=2, python="3.12", install=None, **options,
         )
     return run
 
@@ -74,17 +82,65 @@ def result(report):
     return report.verdict.value, report.verdict.rule
 
 
-def test_good_patch_is_not_called_strong_yet(run):
-    report = run()
-    assert result(report) == ("INCONCLUSIVE", 7)
-    assert [check.status for check in report.checks] == ["PASS", "PASS", "SKIP", "SKIP"]
-    assert len(report.runs) == 8
+def test_good_patch(run):
+    engine = FakeEngine(good_results())
+    report = run(engine=engine)
+    assert result(report) == ("STRONG", 9)
+    assert [check.status for check in report.checks] == ["PASS"] * 4
+    assert engine.selected == [[NEW]]  # Only the test that runs the changed line.
+    assert report.breaks[0]["result"] == "caught"
+
+
+def test_break_that_no_test_notices(run):
+    report = run(engine=FakeEngine(good_results(), broken={"outcomes": {NEW: "passed"}, "exit_code": 0}))
+    assert result(report) == ("WEAK", 8)
+    assert "'2' at app.py:1 becomes '3'" in report.next_step
+
+
+def test_changed_line_that_no_test_runs(run):
+    engine = FakeEngine(good_results(), traced={"hits": {}})
+    report = run(engine=engine)
+    assert result(report) == ("WEAK", 6)
+    assert engine.selected == []  # Nothing to run: no test could notice.
+
+
+def test_line_that_runs_while_loading_uses_every_test(run):
+    engine = FakeEngine(good_results(), traced={"hits": {"app.py:1": [""]}})
+    assert result(run(engine=engine)) == ("STRONG", 9)
+    assert engine.selected == [[OLD, NEW]]
+
+
+@pytest.mark.parametrize("broken, value", [
+    ({"outcomes": {}, "collection_errors": ["tests/test_app.py"], "exit_code": 2}, "STRONG"),
+    ({"timed_out": True, "problem": "timeout", "exit_code": None}, "INCONCLUSIVE"),
+    ({"problem": "crashed", "exit_code": 139}, "INCONCLUSIVE"),
+])
+def test_unusual_break_results(run, broken, value):
+    assert run(engine=FakeEngine(good_results(), broken=broken)).verdict.value == value
+
+
+@pytest.mark.parametrize("traced", [
+    {"trace_problem": "already in use"}, {"problem": "crashed"}, {"outcomes": {OLD: "passed", NEW: "failed"}},
+])
+def test_unreliable_line_tracking(run, traced):
+    assert result(run(engine=FakeEngine(good_results(), traced=traced))) == ("INCONCLUSIVE", 7)
+
+
+def test_no_time_for_breaks(run):
+    assert result(run(budget=1e-9)) == ("INCONCLUSIVE", 7)
+
+
+def test_renamed_test(run):
+    changes = {**CHANGES, "tests/test_app.py": "def test_new(): pass\n"}
+    report = run(changes=changes)
+    # The renamed body is identical, so this is a rename, not a deletion.
+    assert report.checks[2].status == "PASS"
 
 
 def test_new_test_file_that_cannot_load_before_counts_as_failing(run):
     results = good_results()
     results["old", "new"] = [{"collection_errors": ["tests/test_app.py"], "exit_code": 2}]
-    assert result(run(results)) == ("INCONCLUSIVE", 7)
+    assert result(run(results)) == ("STRONG", 9)
 
 
 def test_original_tests_that_cannot_load_after_are_regressions(run):
@@ -168,11 +224,12 @@ def test_reports_are_valid_and_escape_test_names(run):
     results["new", "new"][0]["log"] = "``` </details> <b>log</b>"
     report = run(results)
     data = json.loads(output.to_json(report))
-    assert data["verdict"]["exit_code"] == 3
+    assert data["verdict"]["exit_code"] == 0
+    assert data["breaks"][0]["line"] == 1
     assert len(data["run"]["diff_sha256"]) == 64
     text = output.markdown(report)
     assert "`` tests/test_app.py::test_old[a\\|b `x` <img src=x>] ``" in text or \
         "``tests/test_app.py::test_old[a\\|b `x` <img src=x>]``" in text
     assert "````text\n``` </details>" in text
     plain = output.terminal(report, color=False, report_path=None, verbose=True)
-    assert "\033" not in plain and "VERDICT: INCONCLUSIVE" in plain
+    assert "\033" not in plain and "VERDICT: STRONG" in plain

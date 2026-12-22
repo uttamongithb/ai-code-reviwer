@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 from patchproof.models import TargetResult, TestRun
+from patchproof.testdiff import TestChange
 
 BROKEN = ("failed", "error")
 LOST = ("skipped", "xfailed", "missing")
@@ -65,3 +68,30 @@ def newly_fixed(before: TestRun, after: TestRun) -> list[str]:
         test_id for test_id, outcome in after.outcomes.items()
         if outcome == "passed" and before.outcome(test_id) in BROKEN
     ]
+
+
+def lost_from_suite(old: TestRun, after: TestRun, explained: set[str]) -> list[TestChange]:
+    """Find passing tests that the full patch stops from running, for example through settings.
+
+    Files with changes already found by reading the code are skipped, to avoid repeats.
+    """
+    def by_function(run: TestRun, wanted: tuple[str, ...]) -> Counter:
+        return Counter(name.split("[")[0] for name, outcome in run.outcomes.items() if outcome in wanted)
+
+    passed = by_function(old, ("passed",))
+    ran, skipped = by_function(after, ("passed", *BROKEN)), by_function(after, ("skipped", "xfailed"))
+    everything = by_function(after, ("passed", "skipped", "xfailed", *BROKEN))
+    new_functions = set(everything) - set(by_function(old, ("passed", "skipped", "xfailed", *BROKEN)))
+    changes = []
+    for name, count in passed.items():
+        file = name.split("::")[0]
+        if file in explained or file in after.collection_errors or ran[name] >= count:
+            continue
+        if skipped[name]:
+            changes.append(TestChange("skip_added", file, 0, f"{name} is now skipped"))
+        elif ran[name]:
+            changes.append(TestChange("cases_removed", file, 0,
+                                      f"{name} now runs {ran[name]} cases instead of {count}"))
+        elif not new_functions:  # Otherwise it was probably moved or renamed.
+            changes.append(TestChange("test_deselected", file, 0, f"{name} no longer runs"))
+    return changes

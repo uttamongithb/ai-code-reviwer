@@ -1,7 +1,7 @@
 # PatchProof — Project Idea
 
 **Document version:** 0.2  
-**Status:** Phase 1 built (Checks 1 and 2); the rest is proposed  
+**Status:** Phases 1 and 2 built (all four checks); the experiment is not done yet  
 **Related documents:** [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md) · [PRD](04_PRD.md)
 
 ## 1. Elevator pitch
@@ -45,7 +45,7 @@ Evidence verdict + line-level reasons
 Human decision
 ```
 
-Check 4 is mutation testing limited to the changed lines. PatchProof should reuse an established engine such as `mutmut` where practical instead of rebuilding one.
+Check 4 is mutation testing limited to the changed lines. PatchProof uses its own small generator; the PRD explains why.
 
 ### Verdicts
 

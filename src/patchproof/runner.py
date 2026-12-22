@@ -6,23 +6,24 @@ import hashlib
 import shutil
 import tempfile
 import time
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from patchproof import __version__, checks, workspace
-from patchproof.container import Engine, SetupError, pytest_command
+from patchproof import __version__, breaks, checks, testdiff, workspace
+from patchproof.container import Engine, SetupError, pytest_command, stop_at_first_failure
 from patchproof.models import Check, Evidence, Report, TestRun, UserError
 from patchproof.verdict import decide
 
 REPRODUCE, REGRESSIONS = "Reproducing the bug", "Checking the other tests"
 TEST_CHANGES, BREAKS = "Looking for weakened tests", "Breaking the changed lines"
-NOT_BUILT = "Not built yet."
 
 
 def review(
     *, repo: Path, base: str, diff_data: bytes, diff_name: str, test_command: str,
     targets: list[str], engine: Engine, repeat: int, python: str, install: str | None,
+    threshold: float = 0.8, budget: float = 600, max_breaks: int = 50,
     progress: Callable[[str], None] = lambda message: None,
 ) -> Report:
     started = time.monotonic()
@@ -38,6 +39,8 @@ def review(
             "test_command": test_command, "targets": targets, "repeat": repeat, "python": python,
             "install": install, "timeout": engine.limits.timeout,
             "memory": engine.limits.memory, "cpus": engine.limits.cpus,
+            "threshold": threshold, "threshold_calibrated": False,
+            "budget": budget, "max_breaks": max_breaks,
         },
         environment={"patchproof": __version__},
         started_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -45,18 +48,16 @@ def review(
     if workspace.has_uncommitted_changes(root):
         report.notes.append("The repository has uncommitted changes. They were not tested.")
 
-    evidence = Evidence(not_available=["weakened tests", "deliberate breaks"])
+    evidence = Evidence(threshold=threshold)
     # resolve() matters on macOS, where the temporary folder is behind a link.
     scratch = Path(tempfile.mkdtemp(prefix="patchproof-")).resolve()
     try:
         _collect(report, evidence, scratch, root, commit, diff_data, command, targets,
-                 engine, repeat, python, install, progress)
+                 engine, repeat, python, install, budget, max_breaks, progress)
     finally:
         engine.clean_up()
         shutil.rmtree(scratch, ignore_errors=True)
 
-    for name in (TEST_CHANGES, BREAKS):
-        report.checks.append(Check(name, "SKIP", NOT_BUILT))
     report.not_checked = [
         {"name": check.name, "reason": check.summary}
         for check in report.checks if check.status == "SKIP"
@@ -68,7 +69,7 @@ def review(
 
 
 def _collect(report, evidence, scratch, root, commit, diff_data, command, targets,
-             engine, repeat, python, install, progress) -> None:
+             engine, repeat, python, install, budget, max_breaks, progress) -> None:
     base = scratch / "base"
     workspace.export_commit(root, commit, base, scratch)
     try:
@@ -94,7 +95,7 @@ def _collect(report, evidence, scratch, root, commit, diff_data, command, target
             patched = variant("patched", diff.files)
     except workspace.DiffError as error:
         evidence.diff_error = str(error)
-        for name in (REPRODUCE, REGRESSIONS):
+        for name in (REPRODUCE, REGRESSIONS, TEST_CHANGES, BREAKS):
             report.checks.append(Check(name, "SKIP", "The diff does not apply."))
         return
 
@@ -115,6 +116,8 @@ def _collect(report, evidence, scratch, root, commit, diff_data, command, target
         report.runs.append(TestRun("Install dependencies", problem=str(error), log=error.log))
         for name in (REPRODUCE, REGRESSIONS):
             report.checks.append(Check(name, "ERROR", str(error)))
+        report.checks.append(_test_change_check(report, evidence, base, patched, diff, None, None))
+        report.checks.append(Check(BREAKS, "SKIP", "The tests could not run."))
         return
     report.environment["python"] = engine.python_version(new_image)
     report.environment["packages"] = engine.packages(new_image)
@@ -194,6 +197,152 @@ def _collect(report, evidence, scratch, root, commit, diff_data, command, target
     evidence.run_problems, evidence.unstable = problems, unstable
     report.tests = _test_table(before[0], after[0], old[0], new[0])
 
+    # Check 3: did the patch make the tests themselves weaker?
+    progress(TEST_CHANGES)
+    clock = time.monotonic()
+    check = _test_change_check(report, evidence, base, patched, diff,
+                               *((None, None) if problems else (old[0], after[0])))
+    check.duration = time.monotonic() - clock
+    report.checks.append(check)
+
+    # Check 4: would the tests notice if the changed lines were wrong?
+    progress(BREAKS)
+    clock = time.monotonic()
+    if problems or unstable:
+        check = Check(BREAKS, "SKIP", "The tests did not give reliable results.")
+    elif evidence.regressions or any(item.broken for item in evidence.targets):
+        check = Check(BREAKS, "SKIP", "The patch already failed.")
+    else:
+        check = _break_check(report, evidence, engine, new_image, base, patched, scratch, command,
+                             diff, after[0], budget, max_breaks, progress)
+    check.duration = time.monotonic() - clock
+    report.checks.append(check)
+
+
+def _test_change_check(report, evidence, base: Path, patched: Path, diff, old: TestRun | None,
+                       after: TestRun | None) -> Check:
+    changes, unreadable = testdiff.compare_test_files(base, patched, diff.test_files)
+    if old and after:
+        explained = {change.file for change in changes}
+        changes += checks.lost_from_suite(old, after, explained)
+    report.test_changes = [asdict(change) for change in changes]
+    evidence.weakened = [f"{item.description} ({item.file}:{item.line})" if item.line
+                         else item.description for item in changes if item.weakens]
+    for file in unreadable:
+        evidence.run_problems.append(f"{file} could not be compared, so weakened tests may be missed.")
+    findings = [f"{item.file}:{item.line} {item.description}" if item.line else item.description
+                for item in sorted(changes, key=lambda item: not item.weakens)]
+    if evidence.weakened:
+        return Check(TEST_CHANGES, "WARN", "The patch makes the tests weaker.", findings=findings)
+    if unreadable:
+        return Check(TEST_CHANGES, "ERROR", "Some test files could not be compared.", findings=unreadable)
+    if changes:
+        return Check(TEST_CHANGES, "PASS", "Some assertions changed, but none became weaker.",
+                     findings=findings)
+    return Check(TEST_CHANGES, "PASS", "No test was removed, skipped, or weakened.")
+
+
+def _break_check(report, evidence, engine, image, base, patched, scratch, command, diff,
+                 passing_run: TestRun, budget: float, max_breaks: int, progress) -> Check:
+    deadline = time.monotonic() + budget
+
+    def stop(reason: str, status: str = "ERROR") -> Check:
+        evidence.breaks_problem = reason
+        return Check(BREAKS, status, reason)
+
+    files, unreadable = breaks.analyze_files(base, patched, diff.source_files, diff.data)
+    other = [name for name in diff.source_files if not name.endswith(".py")]
+    if other:
+        report.notes.append("Changes in these files were not broken on purpose: " + ", ".join(other))
+    if unreadable:
+        return stop("These files could not be read, so no breaks were made: " + ", ".join(unreadable))
+    if not any(file.statements or file.breaks for file in files):
+        return stop("The patch has no changed Python code to break.", "SKIP")
+
+    # First find out which tests run each changed line.
+    trace = {file.path: sorted({line for start, end in file.statements for line in range(start, end + 1)})
+             for file in files}
+    traced = engine.run_tests(image, patched, scratch / "run", command, "Patched source, tracking changed lines",
+                              trace=trace)
+    report.runs.append(traced)
+    if traced.problem:
+        return stop(f"Tracking the changed lines failed: {traced.problem}")
+    if traced.trace_problem:
+        return stop(f"The changed lines could not be tracked: {traced.trace_problem}. Try --python 3.12.")
+    passing = [name for name, outcome in passing_run.outcomes.items() if outcome == "passed"]
+    if any(traced.outcome(name) != "passed" for name in passing):
+        return stop("The tests gave different results while lines were being tracked.")
+
+    def tests_for(path: str, start: int, end: int) -> list[str]:
+        names = {name for line in range(start, end + 1) for name in traced.hits.get(f"{path}:{line}", [])}
+        # An empty name means the line ran while files were loading, so any test may depend on it.
+        return passing if "" in names else [name for name in passing if name in names]
+
+    for file in files:
+        evidence.not_run_lines += [f"{file.path}:{start}" for start, end in file.statements
+                                   if not tests_for(file.path, start, end)]
+
+    chosen = breaks.choose(files, max_breaks)
+    available = sum(len(file.breaks) for file in files)
+    if len(chosen) < available:
+        report.notes.append(f"Only {len(chosen)} of {available} possible breaks were tried (--max-breaks).")
+    statements = {file.path: file.statements for file in files}
+    quick = stop_at_first_failure(command)
+    # A slow break is usually an endless loop, so do not wait for the full time limit.
+    limit = min(engine.limits.timeout, max(10.0, traced.duration * 3))
+    unfinished = 0
+    for number, item in enumerate(chosen, 1):
+        if number % 10 == 0:
+            progress(f"{BREAKS} ({number} of {len(chosen)})")
+        # The smallest statement around the break decides which tests can notice it.
+        around = min(((end - start, start, end) for start, end in statements[item.file]
+                      if start <= item.line <= end), default=None)
+        select = tests_for(item.file, *around[1:]) if around else passing
+        if not select:
+            item.result = breaks.NOT_CAUGHT  # No test runs this line.
+        elif time.monotonic() >= deadline:
+            unfinished += 1
+            continue
+        else:
+            run = engine.run_tests(image, patched, scratch / "run", quick, "", select=select,
+                                   replace={item.file: item.source}, timeout=limit)
+            item.result = _break_result(run, select)
+        report.breaks.append({
+            "file": item.file, "line": item.line, "original": item.original, "changed": item.changed,
+            "result": item.result, "tests_run": len(select), "hint": item.hint,
+        })
+
+    results = [item["result"] for item in report.breaks]
+    caught, missed = results.count(breaks.CAUGHT), results.count(breaks.NOT_CAUGHT)
+    evidence.breaks_caught, evidence.breaks_not_caught = caught, missed
+    left_out = [f"{results.count(kind)} {kind}" for kind in (breaks.TIMED_OUT, breaks.INVALID)
+                if kind in results]
+    if left_out:
+        report.notes.append("Breaks not counted in the score: " + ", ".join(left_out) + ".")
+    findings = [f"{place}: no test runs this changed code" for place in evidence.not_run_lines]
+    findings += [f"{item['file']}:{item['line']}: '{item['original']}' changed to '{item['changed']}'"
+                 for item in report.breaks if item["result"] == breaks.NOT_CAUGHT]
+    if unfinished:
+        check = stop(f"The time budget ran out with {unfinished} of {len(chosen)} breaks left. "
+                     "Increase --budget or lower --max-breaks.")
+        check.findings = findings
+        return check
+    if not caught + missed:
+        return stop("No deliberate break gave a usable result.")
+    summary = f"The tests caught {caught} of {caught + missed} deliberate breaks."
+    weak = evidence.not_run_lines or caught / (caught + missed) < evidence.threshold
+    return Check(BREAKS, "WARN" if weak else "PASS", summary, findings=findings)
+
+
+def _break_result(run: TestRun, select: list[str]) -> str:
+    if run.timed_out:
+        return breaks.TIMED_OUT
+    if run.collection_errors or any(run.outcomes.get(name) in checks.BROKEN for name in select):
+        return breaks.CAUGHT
+    if run.problem or any(run.outcomes.get(name) != "passed" for name in select):
+        return breaks.INVALID
+    return breaks.NOT_CAUGHT
+
 
 def _problems(runs: list[TestRun]) -> list[str]:
     return list(dict.fromkeys(f"{run.label}: {run.problem}" for run in runs if run.problem))
@@ -269,5 +418,16 @@ def _next_step(report: Report, evidence: Evidence) -> str:
     if rule == 4:
         return "Choose a test that fails because of the bug."
     if rule == 5:
-        return "Find out why these tests no longer run."
-    return "Review the diff yourself, and check that the tests cover the changed lines."
+        return "Check why the tests were changed. Restore them unless the old behavior was wrong."
+    if rule == 6:
+        return f"Add a test that runs {evidence.not_run_lines[0]}."
+    if rule == 7:
+        return "Review the diff yourself, and check that the tests cover the changed lines."
+    missed = [item for item in report.breaks if item["result"] == breaks.NOT_CAUGHT]
+    if missed:
+        # A break with a specific hint is the most useful one to start with.
+        item = next((item for item in missed if item["hint"]), missed[0])
+        step = (f"Add a test that fails when '{item['original']}' at {item['file']}:{item['line']} "
+                f"becomes '{item['changed']}'.")
+        return f"{step} {item['hint']}".strip()
+    return "Review the diff yourself before you accept it."

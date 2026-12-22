@@ -32,7 +32,9 @@ def check(tmp_path, capsys):
 
 
 @pytest.mark.parametrize("name, target, code, rule", [
-    ("fixed", AT_EXPIRY, 3, 7),
+    ("fixed", AT_EXPIRY, 0, 9),
+    ("weakens-a-test", AT_EXPIRY, 1, 5),
+    ("adds-untested-limit", AT_EXPIRY, 1, 8),
     ("not-fixed", AT_EXPIRY, 2, 3),
     ("breaks-another-test", AT_EXPIRY, 2, 3),
     ("no-new-test", "tests/test_auth.py::test_token_is_invalid_after_expiry", 1, 4),
@@ -120,3 +122,22 @@ def test_files_generated_by_the_install_are_kept(check, make_repo, make_diff, tm
     _, data = check(repo, diff, "--repeat", "1", "--install", "echo y=1 > generated.py",
                     "--test-command", "python -m pytest")
     assert data["checks"][1]["status"] == "PASS", data
+
+
+@pytest.mark.parametrize("python, extra", [("3.12", ""), ("3.10", ""), ("3.12", "pytest-xdist pytest-cov")])
+def test_changed_line_that_no_test_runs(check, make_repo, make_diff, tmp_path, python, extra):
+    repo = make_repo({"app.py": "def f(a):\n    return a\n",
+                      "tests/test_app.py": "import app\ndef test_f():\n    assert app.f(1) == 1\n"})
+    diff = tmp_path / "x.diff"
+    diff.write_bytes(make_diff(repo, {
+        "app.py": "def f(a):\n    if a > 5:\n        return 5\n    return a\n",
+        "tests/test_app.py": "import app\ndef test_f():\n    assert app.f(1) == 1\n"
+                             "def test_g():\n    assert app.f(2) == 2\n",
+    }))
+    options = "-n 2 --cov=app" if extra else ""
+    _, data = check(repo, diff, "--repeat", "1", "--python", python, "--target", "tests/test_app.py::test_g",
+                    "--install", f"pip install {extra}" if extra else "",
+                    "--test-command", f"python -m pytest {options}")
+    missed = [item for item in data["breaks"] if item["tests_run"] == 0]
+    assert missed and {item["line"] for item in missed} == {3}, data
+    assert any(item["result"] == "caught" for item in data["breaks"])

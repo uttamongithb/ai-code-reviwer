@@ -32,6 +32,13 @@ def _positive(kind):
     return convert
 
 
+def _share(text: str) -> float:
+    value = float(text)
+    if not 0 < value <= 1:
+        raise argparse.ArgumentTypeError("use a number above 0 and up to 1")
+    return value
+
+
 def _python_version(text: str) -> str:
     if not re.fullmatch(r"3\.\d+(\.\d+)?", text):
         raise argparse.ArgumentTypeError("use a version such as 3.12")
@@ -60,6 +67,12 @@ def build_parser() -> argparse.ArgumentParser:
                        help="runs of each version, to find flaky tests (default: 2)")
     check.add_argument("--timeout", type=_positive(float), default=300, metavar="SECONDS",
                        help="limit for each test run (default: 300)")
+    check.add_argument("--budget", type=_positive(float), default=600, metavar="SECONDS",
+                       help="total time for deliberate breaks (default: 600)")
+    check.add_argument("--max-breaks", type=_positive(int), default=50, metavar="N",
+                       help="most deliberate breaks to try (default: 50)")
+    check.add_argument("--threshold", type=_share, default=0.8, metavar="SHARE",
+                       help="share of breaks the tests must catch, 0 to 1 (default: 0.8, not calibrated)")
     check.add_argument("--memory", default="1g", help="container memory limit (default: 1g)")
     check.add_argument("--cpus", default="2", help="container CPU limit (default: 2)")
     check.add_argument("--output", type=Path, default=Path("patchproof-report.md"), metavar="PATH",
@@ -89,6 +102,7 @@ def _check(args: argparse.Namespace) -> int:
         diff_name="standard input" if args.diff == "-" else Path(args.diff).name,
         test_command=args.test_command, targets=args.target, engine=engine, repeat=args.repeat,
         python=args.python, install=args.install,
+        threshold=args.threshold, budget=args.budget, max_breaks=args.max_breaks,
         progress=lambda message: print(f"{message}...", file=sys.stderr, flush=True),
     )
     try:

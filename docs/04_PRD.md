@@ -1,7 +1,7 @@
 # PatchProof — Product Requirements Document (PRD)
 
 **Version:** 0.2  
-**Status:** Phase 1 built (Checks 1 and 2); the rest is proposed  
+**Status:** Phases 1 and 2 built (all four checks); the experiment is not done yet  
 **Owner:** Uttam Kumar Bhartiya  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md)
 
@@ -59,7 +59,7 @@ PatchProof is a command-line tool for reviewing AI-written Python patches. It ap
 | FR-05 | P0 | **Check 1, bug reproduction:** run the target tests on the original source and again on the patched source. If the diff adds the target tests, add only those test changes to the original source for the "before" run. |
 | FR-06 | P0 | **Check 2, regressions:** run the original test files before and after the source changes. Report tests that change from pass to fail. |
 | FR-07 | P0 | **Check 3, test changes:** compare test files using Python syntax trees. Report deleted tests, added skips, removed assertions, and assertions that became less strict. |
-| FR-08 | P0 | **Check 4, deliberate breaks:** make small changes to the changed source lines and rerun relevant tests, using an established engine where practical. Record caught, not caught, timed out, and invalid breaks. |
+| FR-08 | P0 | **Check 4, deliberate breaks:** make small changes to the changed source lines and rerun the tests that run those lines. Record caught, not caught, timed out, and invalid breaks. |
 | FR-09 | P0 | **Flaky tests:** repeat baseline runs a configurable number of times. Exclude nothing silently; disagreement affects the verdict as described in section 7. |
 | FR-10 | P0 | **Verdict:** apply the documented rules without using an AI model. |
 | FR-11 | P0 | **Reports:** produce terminal, Markdown, and JSON output as described in the Design System. |
@@ -108,6 +108,8 @@ patchproof check \
 | `--output PATH` | Choose the Markdown report location. |
 | `--timeout SECONDS` | Set the limit for each test run. |
 | `--budget SECONDS` | Set the total limit for Check 4. |
+| `--max-breaks N` | Set the most breaks to try. |
+| `--threshold SHARE` | Set the share of breaks that tests must catch. |
 | `--repeat N` | Set the number of baseline runs. |
 | `--no-color` | Turn off terminal color. |
 | `--verbose` | Show detailed logs. |
@@ -143,7 +145,7 @@ Experiment runner → runs the same tool → compares verdicts with hidden label
 - **Language:** Python.
 - **Isolation:** Docker containers.
 - **Test runner:** `pytest`.
-- **Deliberate breaks:** `mutmut` or another maintained engine, chosen after a small technical trial.
+- **Deliberate breaks:** a small built-in generator based on Python's `ast` module. In a trial, `mutmut` 3.10 could limit its work to files but not to changed lines. `cosmic-ray` could limit by line, but added about 30 packages and made 23 breaks for a four-line function. A built-in generator also stays outside the container, so untrusted code cannot influence it.
 - **Storage:** JSON files. No database is needed for the MVP.
 
 Each check returns the same result structure, so it can be tested, removed, or evaluated on its own.
@@ -257,10 +259,7 @@ PatchProof sends no code or usage data to outside services. Containers reduce ri
 - [ ] No secrets or private data appear in the repository or reports.
 - [ ] Every public claim is supported by measured evidence.
 
-## 18. Decisions to confirm before implementation
+## 18. Decisions to confirm before the experiment
 
-1. The engine used for deliberate breaks.
-2. The source of bugs and AI-written patches.
-3. The dataset size and calibration split.
-4. The default time, memory, and repeat limits.
-5. The Python versions supported first.
+1. The source of bugs and AI-written patches.
+2. The dataset size and calibration split.

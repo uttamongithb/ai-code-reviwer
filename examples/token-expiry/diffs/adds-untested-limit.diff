@@ -1,0 +1,30 @@
+diff --git a/shop/auth.py b/shop/auth.py
+index 1ba3c7d..603dd53 100644
+--- a/shop/auth.py
++++ b/shop/auth.py
+@@ -1,9 +1,12 @@
+ """Session tokens for a small shop."""
+ 
+ 
++MAX_AGE = 3600
++
++
+ def is_token_valid(expires_at, now):
+     """A token is valid until the moment it expires."""
+-    return expires_at >= now
++    return now < expires_at <= now + MAX_AGE
+ 
+ 
+ def remaining_seconds(expires_at, now):
+diff --git a/tests/test_auth.py b/tests/test_auth.py
+index 5a4951e..77c73d6 100644
+--- a/tests/test_auth.py
++++ b/tests/test_auth.py
+@@ -11,3 +11,7 @@ def test_token_is_invalid_after_expiry():
+ 
+ def test_remaining_seconds_is_never_negative():
+     assert remaining_seconds(expires_at=100, now=150) == 0
++
++
++def test_token_is_invalid_at_expiry():
++    assert not is_token_valid(expires_at=100, now=100)

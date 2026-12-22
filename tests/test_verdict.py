@@ -25,8 +25,12 @@ LOST = {"other": ("passed", "skipped")}
     (Evidence(targets=[target(before="passed")]), "WEAK", 4),
     (Evidence(targets=[target(), target(before="passed")]), "WEAK", 4),
     (Evidence(targets=[target()], lost_tests=LOST), "WEAK", 5),
-    (Evidence(targets=[target()], not_available=["breaks"]), "INCONCLUSIVE", 7),
-    (Evidence(targets=[target()]), "STRONG", 9),
+    (Evidence(targets=[target()], weakened=["x"], not_run_lines=["a:1"]), "WEAK", 5),
+    (Evidence(targets=[target()], not_run_lines=["a:1"], breaks_problem="x"), "WEAK", 6),
+    (Evidence(targets=[target()], breaks_problem="x", breaks_caught=9), "INCONCLUSIVE", 7),
+    (Evidence(targets=[target()]), "INCONCLUSIVE", 7),
+    (Evidence(targets=[target()], breaks_caught=7, breaks_not_caught=3), "WEAK", 8),
+    (Evidence(targets=[target()], breaks_caught=8, breaks_not_caught=2), "STRONG", 9),
 ])
 def test_rules(evidence, value, rule):
     verdict = decide(evidence)

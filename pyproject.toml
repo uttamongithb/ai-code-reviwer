@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "patchproof"
-version = "0.1.0"
+version = "0.2.0"
 description = "Shows how much a passing test run really proves about a Python patch."
 readme = "README.md"
 requires-python = ">=3.10"
