@@ -14,7 +14,7 @@
 Read in this order:
 
 1. **[Project Idea](01_Project_Idea.md)** — vision, problem, target users, solution, differentiators, scope, and product principles.
-2. **[End Goal and Success Metrics](02_End_Goal_and_Success_Metrics.md)** — product outcome, portfolio outcome, measurable success criteria, and definition of done.
+2. **[End Goal and Success Metrics](02_End_Goal_and_Success_Metrics.md)** — product outcome, MVP deliverables, measurable success criteria, and definition of done.
 3. **[Design System](03_Design_System.md)** — UX principles, visual tokens, components, core screens, accessibility, and content voice.
 4. **[Product Requirements Document (PRD)](04_PRD.md)** — authoritative build scope, user stories, functional requirements, architecture, data model, APIs, security, evaluation, milestones, risks, and release criteria.
 

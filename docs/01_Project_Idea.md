@@ -38,11 +38,6 @@ A chat interface alone does not provide a reliable audit trail for these questio
 - Wants a reviewable diff, test evidence, and a record of human decisions.
 - Needs to understand what was and was not verified.
 
-### Portfolio viewer
-
-- A recruiter, engineer, or developer evaluating Uttam's technical ability.
-- Should be able to understand the problem, explore a safe demo, read the evaluation, and inspect the implementation without relying on marketing claims.
-
 ## 4. Proposed solution
 
 PatchProof organizes the workflow as one evidence-producing loop:
@@ -88,7 +83,6 @@ A synthetic public Python repository contains a token-expiry bug and a failing t
 | **Human control** | Requires review and never auto-merges in the MVP. |
 | **Security by design** | Uses approved public repositories, pinned commits, secret exclusion, isolated workers, and limited public-demo capabilities. |
 | **Transparent evaluation** | Publishes a ten-case benchmark with denominators, failures, and limitations rather than a single impressive accuracy number. |
-| **Defensible engineering** | Gives the builder concrete parsing, retrieval, diff, sandbox, database, and UI decisions to explain in an interview. |
 
 ## 7. MVP scope
 
@@ -130,7 +124,3 @@ A synthetic public Python repository contains a token-expiry bug and a failing t
 4. **Failures are product data.** Record and display them rather than hiding them.
 5. **Untrusted input stays untrusted.** Repository code, issue text, and model output must not gain trusted capabilities automatically.
 6. **No inflated claims.** A passing selected test is not proof of complete correctness.
-
-## 9. Intended portfolio outcome
-
-A reviewer should be able to open the project and think: **“This person built a focused system, understands its trade-offs, tested it honestly, and can defend the implementation.”** The goal is not to claim that PatchProof is better than every other tool or that Uttam is better than every candidate.

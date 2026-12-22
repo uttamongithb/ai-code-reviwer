@@ -18,9 +18,9 @@ Given a **small public Python repository and a reproducible issue**, PatchProof 
 
 **The end goal is not autonomous merging. It is a trustworthy review workflow.**
 
-## 2. Portfolio end goal
+## 2. MVP deliverables
 
-By the end of the MVP, the intended portfolio package is:
+By the end of the MVP, the intended release package is:
 
 1. A clean public source repository with reproducible setup instructions.
 2. A safe public demo using pre-approved repositories and limited or recorded worker capacity.
@@ -96,7 +96,7 @@ Report these measures with exact numerators and denominators:
 
 ## 6. Definition of done
 
-PatchProof is ready to showcase only when all applicable items are true:
+PatchProof is ready to release only when all applicable items are true:
 
 - [ ] A clean setup works using only the public README.
 - [ ] The demo repository imports at a pinned commit and builds its graph.
@@ -108,7 +108,6 @@ PatchProof is ready to showcase only when all applicable items are true:
 - [ ] All ten evaluation cases have actual outcomes and failure notes.
 - [ ] Security boundaries match the deployed demo; no open arbitrary execution exists.
 - [ ] Five feedback sessions and at least one resulting iteration are documented.
-- [ ] The builder can explain the schema, retrieval, diff validation, sandbox, one bug/fix, and one evaluation failure.
 - [ ] No unsupported performance, security, autonomy, or superiority claims appear in public material.
 
 ## 7. Anti-metrics
@@ -124,4 +123,4 @@ Do not optimize for:
 
 ## 8. Decision rule when results are weak
 
-If the baseline is weak, **narrow the demo and publish the limitation**. For example, demonstrate cited search and human-written patch verification while automated patch generation remains experimental. A smaller honest system is a stronger portfolio artifact than a hidden-failure demo.
+If the baseline is weak, **narrow the demo and publish the limitation**. For example, demonstrate cited search and human-written patch verification while automated patch generation remains experimental. A smaller honest system is more useful than a hidden-failure demo.

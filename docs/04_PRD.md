@@ -22,8 +22,6 @@ A model can produce a plausible patch without giving the reviewer enough evidenc
 3. Before/after test commands, exit codes, durations, and sanitized logs.
 4. A human decision and evaluation outcome.
 
-The MVP is also a portfolio engineering project. Its value depends on working software, honest evaluation, and the builder's ability to defend the design.
-
 ## 3. Goals
 
 ### Product goals
@@ -35,11 +33,10 @@ The MVP is also a portfolio engineering project. Its value depends on working so
 - G5: Require a human decision and preserve an audit trail.
 - G6: Publish a small evaluation with failures and limitations.
 
-### Portfolio goals
+### Release goals
 
 - G7: Deliver a clean repository, safe demo, documentation, and technical walkthrough.
 - G8: Obtain five developer feedback sessions and implement at least one iteration.
-- G9: Demonstrate full-stack, AI-systems, security, testing, and evaluation judgment without inflated claims.
 
 ## 4. Non-goals for the MVP
 
@@ -62,10 +59,6 @@ The MVP is also a portfolio engineering project. Its value depends on working so
 ### Secondary persona: maintainer/engineering lead
 
 **Job:** “Show me the diff, test evidence, uncertainty, and human decision so I can review efficiently.”
-
-### Portfolio viewer
-
-**Job:** “Understand what was built, inspect real evidence, and assess the builder's technical judgment.”
 
 ## 6. Release scope
 
@@ -107,7 +100,7 @@ The MVP is also a portfolio engineering project. Its value depends on working so
 | US-07 | As a reviewer, I want before/after test evidence. | Commands, phase, exit code, duration, timeout, and sanitized logs are stored and displayed. |
 | US-08 | As a reviewer, I want the final decision to remain mine. | Accept/reject/edit/export require explicit action; no auto-merge exists; decision references the evidence version. |
 | US-09 | As a maintainer, I want an honest evaluation. | Ten cases have actual outcomes, denominators, failure notes, and downloadable results. |
-| US-10 | As a portfolio viewer, I want a safe demo and reproducible setup. | Public demo matches its security mode; clean setup works from README; no secrets or open arbitrary execution exist. |
+| US-10 | As a demo visitor, I want a safe demo and reproducible setup. | Public demo matches its security mode; clean setup works from README; no secrets or open arbitrary execution exist. |
 
 ## 8. Functional requirements
 
@@ -125,7 +118,7 @@ The MVP is also a portfolio engineering project. Its value depends on working so
 | FR-10 | P0 | **Sandbox execution:** run before/after phases in disposable isolated workspaces with non-root user where feasible, no host mounts/Docker socket, disabled network by default, resource/time limits, and sanitized logs. |
 | FR-11 | P0 | **Human review:** provide diff navigation, evidence summary, missing-check warnings, and accept/reject/edit/export actions; store decision and evidence version. |
 | FR-12 | P0 | **Evaluation:** maintain ten ground-truth cases and per-case metrics; export JSON and Markdown with failures and denominators. |
-| FR-13 | P0 | **Deployment modes:** local full workflow; public portfolio demo restricted to pre-approved data and read-only/recorded or owner-controlled execution. |
+| FR-13 | P0 | **Deployment modes:** local full workflow; public demo restricted to pre-approved data and read-only/recorded or owner-controlled execution. |
 | FR-14 | P0 | **Documentation:** README, architecture, design reference, setup, test commands, evaluation method, limitations, and security boundaries. |
 | FR-15 | P0 | **Accessibility/responsive behavior:** implement the Design System keyboard, contrast, status, alternative-view, and responsive requirements. |
 | FR-16 | P1 | **Feedback:** collect consented reviewer ratings/comments and link them to a patch/evidence version without collecting unnecessary personal data. |
