@@ -2,6 +2,7 @@
 
 **Document version:** 0.1  
 **Status:** Proposed  
+**Related documents:** [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md) · [PRD](04_PRD.md)
 
 ## 1. Elevator pitch
 
