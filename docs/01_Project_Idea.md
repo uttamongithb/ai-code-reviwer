@@ -4,8 +4,6 @@
 **Status:** Proposed — not implemented  
 **Related documents:** [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md) · [PRD](04_PRD.md)
 
-> This version changes the product direction. The related documents still describe version 0.1; where they differ, this document is the current idea.
-
 ## 1. Elevator pitch
 
 **PatchProof tells a reviewer how much a passing test run really proves about an AI-written patch, and publishes how often its own verdict is right.**

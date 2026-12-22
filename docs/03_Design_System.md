@@ -1,209 +1,141 @@
 # PatchProof — Design System
 
-**Document version:** 0.1  
-**Status:** Proposed  
+**Document version:** 0.2  
+**Status:** Proposed — not implemented  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [End Goal](02_End_Goal_and_Success_Metrics.md) · [PRD](04_PRD.md)
 
 ## 1. Design purpose
 
-PatchProof is a **developer evidence workspace**, not a consumer chatbot. The interface must make it easy to move from code context to a proposed diff to test evidence to a human decision without hiding uncertainty.
+PatchProof has two interfaces in the MVP: **terminal output** and a **Markdown report**. Both should let a reviewer understand the verdict, the reason for it, and the next step without reading raw logs.
 
-### Design principles
+### Principles
 
-1. **Evidence first:** citations, commands, exit codes, and logs are primary content.
-2. **Calm technical UI:** dense where useful, quiet where possible; no gamified AI styling.
-3. **Human control:** review actions are explicit, reversible where feasible, and never disguised as automatic approval.
-4. **Progressive disclosure:** show a summary first; reveal logs, graph details, and raw context on demand.
-5. **Accessible status:** never communicate meaning through color alone.
-6. **Honest language:** distinguish “checks passed” from “correct,” “secure,” or “ready to merge.”
+1. **Verdict first, evidence next.** Put the result at the top and the detail below it.
+2. **Every verdict has a reason.** Never show a label on its own.
+3. **Point to the line.** Show the file, line, and change that went unnoticed.
+4. **Quiet by default.** Show logs on request or on failure.
+5. **Honest language.** Strong evidence is not the same as correct code.
+6. **Never rely on color alone.** Every status includes text.
 
-## 2. MVP appearance
+## 2. Status language
 
-- **Theme:** dark-first developer workspace; one polished theme for the MVP rather than two incomplete themes.
-- **Layout:** desktop-first three-panel workspace with responsive tablet/mobile summaries.
-- **Visual character:** restrained surfaces, thin borders, monospace evidence, one accent color, minimal animation.
-- **Motion:** short and functional; respect `prefers-reduced-motion`.
+### Verdicts
 
-## 3. Color tokens
-
-All final foreground/background pairs must be checked with a contrast tool. Target **WCAG 2.2 AA**: 4.5:1 for normal text, 3:1 for large text and meaningful UI boundaries.
-
-| Token | Proposed value | Use |
+| Verdict | Terminal color | Meaning shown to the user |
 |---|---|---|
-| `canvas` | `#0B1020` | Application background |
-| `surface` | `#121A2B` | Panels and cards |
-| `surfaceRaised` | `#1A2438` | Menus, dialogs, raised evidence panels |
-| `textPrimary` | `#F4F7FB` | Primary text |
-| `textSecondary` | `#B7C3D4` | Supporting text |
-| `textMuted` | `#8996AB` | Metadata; validate contrast before use |
-| `border` | `#2B3A52` | Separators and control boundaries |
-| `accent` | `#8AB4FF` | Primary actions, focus, selected state |
-| `accentHover` | `#A5C0FF` | Primary-action hover |
-| `success` | `#3DDC97` | Passed-check icon/text with explicit label |
-| `warning` | `#F6C85F` | Inconclusive or needs-attention state |
-| `danger` | `#FF7B8A` | Failed check or destructive action |
-| `info` | `#67C7FF` | Running state and informational notices |
-| `diffAddBg` | `#123B32` | Added-line background |
-| `diffAddText` | `#B8F5D6` | Added-line text |
-| `diffRemoveBg` | `#472532` | Removed-line background |
-| `diffRemoveText` | `#FFD1D8` | Removed-line text |
+| **STRONG** | Green | All checks support this patch. This is not a guarantee of correctness. |
+| **WEAK** | Yellow | Tests pass, but they prove little. |
+| **FAILED** | Red | The patch does not apply, does not fix the bug, or breaks another test. |
+| **INCONCLUSIVE** | Blue | The checks could not run reliably. |
 
-**Rule:** added/removed lines also include `+`/`−` markers and accessible labels. Status badges always include text.
+### Checks
 
-## 4. Typography
-
-| Role | Font | Size / line height | Use |
-|---|---|---|---|
-| Display | Inter or system sans | 32 / 40 | Rare page title |
-| Page title | Inter or system sans | 24 / 32 | Repository or evaluation title |
-| Section title | Inter or system sans | 20 / 28 | Major workspace section |
-| Body | Inter or system sans | 14–16 / 22–24 | Explanations and forms |
-| Metadata | Inter or system sans | 12–13 / 18 | Commit, duration, timestamps |
-| Code | JetBrains Mono or `ui-monospace` | 13–14 / 21 | Source, diffs, commands, logs |
-
-- Use real headings in semantic order.
-- Avoid long paragraphs in all caps or monospace.
-- Code blocks support horizontal scrolling without breaking the page layout.
-
-## 5. Spacing, shape, and layout tokens
-
-### Spacing scale
-
-`4, 8, 12, 16, 24, 32, 48, 64` pixels. Use 4px as the base unit.
-
-### Shape
-
-- Control radius: **6px**
-- Card radius: **10px**
-- Dialog radius: **16px**
-- Standard border: **1px**
-- Focus ring: **2px accent + 2px offset**
-- Shadows: subtle and secondary to borders; never the only boundary indicator
-
-### Layout
-
-- Maximum content width: **1440px**
-- Desktop grid: **12 columns**, 24px gutters
-- Repository sidebar: **280px**
-- Evidence/review panel: **360–420px**
-- Breakpoints: **768px**, **1024px**, **1440px**
-- Below 1024px: collapse secondary panels into tabs/drawers.
-- Below 768px: provide repository summary, citations, diff, and test status in a single-column flow; complex graph exploration may remain desktop-optimized with a list alternative.
-
-## 6. Component specifications
-
-| Component | Required behavior |
+| Status | Meaning |
 |---|---|
-| **Button** | Primary, secondary, ghost, and danger variants; default/hover/focus/active/disabled/loading states; destructive actions require clear labels. |
-| **Input / textarea** | Visible label, help text, error text, character limit where relevant, and accessible error association. |
-| **Select / combobox** | Keyboard operable, searchable for long repository/file lists, and labeled. |
-| **Card** | Title, optional metadata, optional actions; not used to hide essential evidence behind decoration. |
-| **StatusBadge** | Text + icon + color for Not run, Running, Passed, Failed, Inconclusive, and Needs review. |
-| **CitationLink** | Displays `path:line-line`; opens the exact source location and identifies the pinned commit. |
-| **CodeBlock** | Line numbers, horizontal scroll, copy action, wrapping option, and accessible label. |
-| **DiffViewer** | Hunks, add/remove markers, file navigation, whitespace toggle, and collapsed unchanged regions. |
-| **ContextManifest** | Expandable list of included files/lines, token estimate, exclusions, and retrieval rationale. |
-| **GraphCanvas** | Zoom, pan, reset, node selection, and loading/empty/error states; provide a keyboard-accessible list/tree alternative. |
-| **TestRunCard** | Phase (before/after), command, status, exit code, duration, timeout, and expandable sanitized log. |
-| **EvaluationTable** | Sortable/filterable cases with numerator/denominator, failure category, and link to raw evidence. |
-| **EmptyState** | Explains the next action; never shows a blank panel without guidance. |
-| **ErrorState** | Plain-language cause, safe retry action, and support/diagnostic reference where useful. |
-| **Toast** | Brief confirmation with an accessible live region; critical decisions also remain visible in the audit record. |
-| **Dialog** | Focus trap, Escape close, labeled title/description, and focus restoration. |
+| `PASS` | The check supports the patch. |
+| `WARN` | The check found weak evidence. |
+| `FAIL` | The check found a broken result. |
+| `SKIP` | The check did not run; the reason is shown. |
+| `ERROR` | The check could not finish; the reason is shown. |
 
-## 7. Status language
+Do not use labels such as "100% safe", "fully verified", or "ready to merge".
 
-| Status | Label | Meaning |
-|---|---|---|
-| Neutral | **Not run** | No check has been executed. |
-| Info | **Running** | A check is in progress; show elapsed time where useful. |
-| Success | **Checks passed** | The selected checks passed; this is not a correctness guarantee. |
-| Danger | **Checks failed** | At least one selected check failed; show the log. |
-| Warning | **Inconclusive** | Timeout, infrastructure error, missing test, or insufficient evidence. |
-| Accent | **Needs review** | A human decision is required. |
+## 3. Terminal output
 
-Avoid badges such as **“100% safe,” “fully verified,” “bug destroyed,”** or **“ready to merge”** based only on model output or selected tests.
+The values in these examples are illustrative.
 
-## 8. Core screens
-
-### Screen A — Repository overview
+### While running
 
 ```text
-┌──────────────┬─────────────────────────────────────┬──────────────────┐
-│ Repository   │ File / symbol / dependency graph    │ Cited search     │
-│ pinned commit│                                     │ path:line links  │
-│ file tree    │ [Graph] [Accessible list]           │ retrieval trace  │
-└──────────────┴─────────────────────────────────────┴──────────────────┘
+PatchProof
+Repository  ./shop-api at 4f2a91c
+Diff        fix-token.diff (1 source file, 1 test file)
+
+[1/4] Reproducing the bug ........... PASS   2.1s
+[2/4] Checking the other tests ...... PASS   8.4s
+[3/4] Looking for weakened tests .... PASS   0.2s
+[4/4] Breaking the changed lines .... WARN  21.7s
 ```
 
-- Primary action: **Analyze an issue**.
-- Show import status, commit, license, file count, and indexing errors.
-
-### Screen B — Issue and context
+### Result
 
 ```text
-┌────────────────────┬───────────────────────────────┬──────────────────┐
-│ Issue description  │ Context manifest              │ Proposed action  │
-│ failing test       │ included files/lines          │ token budget     │
-│ expected behavior  │ exclusions + retrieval trace  │ Generate diff    │
-└────────────────────┴───────────────────────────────┴──────────────────┘
+VERDICT: WEAK
+The tests caught 3 of 8 deliberate breaks.
+
+Not caught
+  auth.py:42   ">=" changed to ">"
+  auth.py:47   "return False" changed to "return True"
+  3 more in the report
+
+Next step
+  Add a test for a token that expires at exactly the current time.
+
+Report: patchproof-report.md
 ```
 
-- The user can inspect/remove context before generation.
-- Repository instructions are displayed as untrusted data, not system commands.
+### Rules
 
-### Screen C — Patch review and evidence
+- Fit the main output within 80 columns where possible.
+- Show progress for work lasting more than a few seconds.
+- Use color only in an interactive terminal, and respect `NO_COLOR` and `--no-color`.
+- Avoid animation when output is redirected or running in CI.
+- Send results to standard output and errors to standard error.
+- With `--json`, print only valid JSON to standard output.
 
-```text
-┌───────────────────────────────────────┬───────────────────────────────┐
-│ Unified diff with file/hunk navigation│ Before/after TestRunCards     │
-│                                       │ commands, exit codes, logs    │
-│                                       │ uncertainty + missing checks  │
-├───────────────────────────────────────┴───────────────────────────────┤
-│ [Reject] [Edit] [Export diff]                 [Accept after review]   │
-└───────────────────────────────────────────────────────────────────────┘
-```
+## 4. Markdown report
 
-- Accept is never the default focused action.
-- Export remains available after rejection for audit/learning where appropriate.
-- The decision record stores the evidence version reviewed.
+Use this order:
 
-### Screen D — Evaluation report
+1. **Verdict** and a one-sentence reason.
+2. **Check summary** table: check, status, result, and duration.
+3. **What the tests missed:** file, line, original code, and deliberate break.
+4. **Test changes:** tests removed, skipped, or weakened.
+5. **Suggested next step.**
+6. **What was not checked** and known limitations.
+7. **Reproduce this run:** commit, diff hash, commands, tool versions, and settings.
+8. **Logs** in collapsed sections.
 
-- Summary cards show numerator/denominator, not just percentages.
-- Filters: repository, failure category, human decision, test availability.
-- Every aggregate links to per-case evidence.
-- A visible **Limitations** section explains dataset size and selection bias.
+The report must remain readable as plain text and when posted as a pull-request comment. Long lists show the most important items first and state how many are hidden.
 
-## 9. Interaction and accessibility requirements
+## 5. Error messages
 
-- Full keyboard operation for search, file tree, diff navigation, dialogs, and review actions.
-- `Ctrl/Cmd+K` opens search; `Escape` closes non-critical overlays.
-- Visible focus indicator and a skip-to-content link.
-- Semantic headings, labels, tables, live regions, and accessible names.
-- Graph has a list/tree alternative; diff meaning is not color-only.
-- Respect reduced motion; avoid flashing content.
-- Logs and code remain readable at 200% zoom without two-dimensional page scrolling except inside code/log regions.
-- Demo video includes captions and a text transcript.
-- Error messages never expose secrets, tokens, host paths, or stack traces containing credentials.
-
-## 10. Content voice
+Every error states **what happened**, **why if known**, and **what to do next**.
 
 | Avoid | Prefer |
 |---|---|
-| “AI fixed it.” | “AI proposed a diff. Review the evidence.” |
-| “100% verified.” | “The selected checks passed.” |
-| “No problems found.” | “No problems were found by the checks that ran.” |
-| “Trust the agent.” | “Inspect the context, diff, and logs before deciding.” |
-| “Something went wrong.” | “The test worker timed out after 10 minutes. Retry or inspect the log.” |
+| "Something went wrong." | "Tests timed out after 300 seconds. Increase `--timeout` or choose fewer tests." |
+| "Invalid diff." | "The diff does not apply to `auth.py` at line 40. Check that it was made from commit 4f2a91c." |
+| "Docker error." | "Docker is not running. Start Docker, then run the command again." |
 
-## 11. Design acceptance checklist
+Error messages must not show secrets. Stack traces appear only with `--verbose`.
 
-- [ ] Every core flow works by keyboard.
-- [ ] Final color pairs pass the selected contrast target.
-- [ ] Every status has text and an icon/marker.
-- [ ] Diff and graph have non-color/non-visual alternatives.
-- [ ] Loading, empty, error, timeout, and inconclusive states are designed.
-- [ ] Review actions clearly show that a human decision is required.
-- [ ] Mobile layouts preserve citations, diff markers, and test status.
-- [ ] Public screens contain no secrets, private paths, or unsupported claims.
+## 6. Content voice
+
+| Avoid | Prefer |
+|---|---|
+| "The patch is correct." | "All checks support this patch." |
+| "The AI made a mistake." | "This patch still fails the target test." |
+| "Mutant survived." | "The tests did not notice this change." |
+| "Bad tests." | "These tests do not check line 42." |
+
+Use plain language in the main result. Technical terms such as "mutation testing" may appear in detailed sections.
+
+## 7. Accessibility
+
+- Status is always written as text.
+- Output remains understandable without color, icons, or animation.
+- Reports use real headings, table headers, and descriptive links.
+- Code locations use the `path:line` format.
+- Demo videos include captions.
+
+## 8. Design acceptance checklist
+
+- [ ] The verdict and main reason are visible without scrolling the terminal.
+- [ ] Every status includes text.
+- [ ] Output is clear with color disabled.
+- [ ] `--json` output contains no extra text.
+- [ ] Every Weak verdict points to a specific reason.
+- [ ] Skipped and failed checks explain why.
+- [ ] Reports display correctly on GitHub.
+- [ ] No output claims that a patch is guaranteed to be correct.

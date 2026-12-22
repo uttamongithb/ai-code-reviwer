@@ -1,126 +1,101 @@
 # PatchProof — End Goal and Success Metrics
 
-**Document version:** 0.1  
-**Status:** Proposed  
+**Document version:** 0.2  
+**Status:** Proposed — not implemented  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [Design System](03_Design_System.md) · [PRD](04_PRD.md)
 
 ## 1. Product end goal
 
-Given a **small public Python repository and a reproducible issue**, PatchProof should help a reviewer reach an **evidence-backed human decision** with:
+Given a **Python repository, a diff, and a test command**, PatchProof should give a reviewer:
 
-- Cited and inspectable code context.
-- A proposed diff that applies to the pinned commit.
-- Reproduced before-test evidence where a runnable failure exists.
-- After-test evidence for the proposed change.
-- Sanitized commands, logs, exit codes, and durations.
-- A recorded accept/reject/edit decision and exportable diff.
-- Clear statements about checks that were not run and remaining uncertainty.
+- One evidence verdict: **Strong**, **Weak**, **Failed**, or **Inconclusive**.
+- The specific checks and lines behind that verdict.
+- The commands, results, and durations needed to reproduce it.
+- A clear statement of what was not checked.
+- Published error rates showing how far the verdict can be relied on.
 
-**The end goal is not autonomous merging. It is a trustworthy review workflow.**
+**The end goal is not automatic approval. It is a verdict whose reliability has been measured.**
 
 ## 2. MVP deliverables
 
-By the end of the MVP, the intended release package is:
+1. A public source repository with setup instructions that work on a clean machine.
+2. A command-line tool that runs the four checks in an isolated container.
+3. Markdown and JSON reports.
+4. At least one complete, reproducible example for each verdict.
+5. A versioned dataset of labeled patches with sources and licenses.
+6. An experiment report with results, failures, and limitations.
+7. Feedback from developers who tried the tool, and at least one change made because of it.
 
-1. A clean public source repository with reproducible setup instructions.
-2. A safe public demo using pre-approved repositories and limited or recorded worker capacity.
-3. Three indexed Python demo repositories.
-4. One reliable end-to-end demonstration case, with additional cases attempted honestly.
-5. A ten-issue evaluation dataset and report containing actual results and failures.
-6. Five consented developer feedback sessions and at least one implemented feedback-driven change.
-7. An architecture diagram, design-system reference, test evidence, and a 3–5 minute technical walkthrough.
-8. A public explanation of limitations, security boundaries, and future work.
+## 3. Main measure
 
-## 3. Long-term product vision — not MVP commitments
+A patch counts as **flagged** when it passes the visible tests but receives a **Weak** verdict.
 
-A future version could support more languages, semantic code search, generated regression tests, IDE/CI integrations, and team review workflows. These are vision items only. They must not delay or be implied by the MVP.
+| Measure | Definition |
+|---|---|
+| **Bad-patch detection rate** | Incorrect patches flagged ÷ all incorrect patches with a Strong or Weak verdict |
+| **False-alarm rate** | Correct patches flagged ÷ all correct patches with a Strong or Weak verdict |
 
-## 4. North-star measure
+Always report the two together. Flagging every patch would give perfect detection and be useless.
 
-### Evidence-Backed Review Completion (EBRC)
+Report **Inconclusive** patches separately as a share of all patches, so they cannot hide poor results.
 
-**Definition:** Percentage of attempted evaluation cases that complete the full auditable workflow:
+**Baseline:** trusting every patch that passes its visible tests detects no incorrect patches and raises no false alarms. PatchProof must show what it adds and what that costs in false alarms.
 
-```text
-Cited context → applicable diff → reproduced before failure where runnable
-→ after-test evidence → human decision → complete sanitized audit record
-```
+## 4. Supporting measures
 
-```text
-EBRC = fully documented cases ÷ all attempted evaluation cases × 100
-```
+- **Results by check:** detection and false-alarm rates for each check on its own.
+- **Results without each check:** the change in both rates when one check is removed.
+- **Strong-verdict error rate:** incorrect patches rated Strong ÷ all patches rated Strong.
+- **Inconclusive rate:** inconclusive runs ÷ all runs, with reasons.
+- **Repeatability:** patches with the same verdict on repeated runs ÷ patches repeated.
+- **Run time:** median and slowest run, with the machine described.
 
-EBRC measures **workflow completion and evidence quality**, not whether the patch is correct. A case can complete the workflow and still receive a human rejection; that rejection must remain visible.
+Every percentage needs its numerator and denominator. Small samples also need a confidence interval.
 
-## 5. Success scorecard
+## 5. Quality gates
 
-### A. Delivery gates
+### Experiment
 
-| Measure | MVP target | Evidence required |
-|---|---|---|
-| Demo repositories | 3 small public Python repositories indexed | Repository URLs, pinned commits, licenses, index logs |
-| Evaluation coverage | 10 cases attempted and reported | Dataset, per-case results, failures, denominators |
-| Reliable demonstration | At least 1 complete end-to-end case | Recorded demo plus reproducible local steps |
-| Public package | Demo, source, README, architecture, evaluation report, video | Working links and clean-setup test |
-| Developer feedback | 5 consented sessions | Feedback notes without private code or personal data |
-| Iteration | At least 1 feedback-driven change | Before/after issue, commit, and affected test result |
+- Thresholds are chosen on a calibration set and frozen before the test set is run.
+- Patches for the same bug never appear in both sets.
+- Labels are hidden from PatchProof during runs.
+- Every attempted patch is reported, including exclusions and disputed labels.
 
-### B. Quality measures
+### Security and trust
 
-Report these measures with exact numerators and denominators:
+- Repository code runs only inside a disposable container.
+- Test runs have no network access.
+- Reports contain no known secrets or private paths.
+- Changing the diff always requires a new run.
 
-- **File localization@5:** ground-truth file appears in the top five search results.
-- **Failure-reproduction rate:** original failure reproduced ÷ cases with a runnable failure test.
-- **Clean-apply rate:** proposed diffs that apply cleanly ÷ all proposed diffs.
-- **After-test pass rate:** passing after-runs ÷ runnable after-runs, with test selection disclosed.
-- **Human-approval rate:** accepted patches ÷ reviewed patches; rejections remain visible.
-- **Unsupported-answer rate:** manually confirmed unsupported answers ÷ manually reviewed answers.
-- **EBRC:** fully documented workflow cases ÷ attempted cases.
+### Usability
 
-**Baseline first.** Do not tune the dataset, hide difficult cases, or repeatedly revise ground truth merely to improve the score. Any initial quality target must be labeled as a target, not an achieved result.
-
-### C. Security and trust gates
-
-- Zero known secrets or private credentials in the public repository, demo data, logs, or screenshots.
-- No unrestricted public code-execution endpoint.
-- Every executed test run has a sandbox record, command, exit code, duration, and sanitized log.
-- Every exported patch has a human decision record.
-- Repository content, issue text, and model output are treated as untrusted.
-- Public claims match the implemented deployment mode and measured evidence.
-
-### D. Usability goal
-
-- Target: at least **4 of 5** developer participants can complete the defined core task without verbal rescue.
-- Record where participants hesitate, what they misunderstand, and what changed afterward.
-- If the target is missed, report it and iterate; do not convert the session into a testimonial.
+- A developer can install the tool and get a first report using only the README.
+- A developer can explain why a patch was rated Weak after reading the report.
 
 ## 6. Definition of done
 
-PatchProof is ready to release only when all applicable items are true:
-
 - [ ] A clean setup works using only the public README.
-- [ ] The demo repository imports at a pinned commit and builds its graph.
-- [ ] Search results open real file/line citations.
-- [ ] The context manifest shows what was supplied to the model.
-- [ ] A proposed diff applies in a disposable workspace or fails with a clear error.
-- [ ] Before/after commands, exit codes, durations, and sanitized logs are visible.
-- [ ] A human can reject/edit/export the patch; no auto-merge exists.
-- [ ] All ten evaluation cases have actual outcomes and failure notes.
-- [ ] Security boundaries match the deployed demo; no open arbitrary execution exists.
-- [ ] Five feedback sessions and at least one resulting iteration are documented.
-- [ ] No unsupported performance, security, autonomy, or superiority claims appear in public material.
+- [ ] All four checks run on a real repository.
+- [ ] Each verdict has a reproducible example.
+- [ ] Every verdict follows the documented rules and lists its reasons.
+- [ ] Reports include commands, exit codes, durations, and checks that did not run.
+- [ ] The dataset, labels, and sources are published where licenses allow.
+- [ ] The experiment can be rerun from documented commands.
+- [ ] Missed bad patches and false alarms are published.
+- [ ] Limitations are stated next to the results.
+- [ ] No unsupported claims appear in public material.
 
 ## 7. Anti-metrics
 
 Do not optimize for:
 
-- Lines of code or number of AI features.
-- GitHub stars as a substitute for technical evidence.
-- A single accuracy percentage without its dataset and denominator.
-- Hiding rejected patches or failed test runs.
-- Calling selected test passes “complete correctness.”
-- Adding languages or integrations before the core workflow is reliable.
+- Lines of code or number of features.
+- A single accuracy number without its dataset and denominator.
+- A high detection rate that ignores false alarms.
+- Moving difficult cases to Inconclusive to improve the score.
+- The number of deliberate breaks generated.
 
 ## 8. Decision rule when results are weak
 
-If the baseline is weak, **narrow the demo and publish the limitation**. For example, demonstrate cited search and human-written patch verification while automated patch generation remains experimental. A smaller honest system is more useful than a hidden-failure demo.
+If a check does not help identify incorrect patches, remove it from the verdict and publish the finding. If the combined verdict does not beat the baseline, report that plainly and present PatchProof as an evidence report without a reliability claim.

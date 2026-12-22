@@ -1,318 +1,266 @@
 # PatchProof — Product Requirements Document (PRD)
 
-**Version:** 0.1  
-**Status:** Proposed — implementation has not started  
+**Version:** 0.2  
+**Status:** Proposed — not implemented  
 **Owner:** Uttam Kumar Bhartiya  
-**Date:** 18 December 2026  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md)
 
 ## 1. Product summary
 
-PatchProof is a developer workspace for reviewing AI-proposed code changes with inspectable context and reproducible test evidence. The MVP imports a small public Python repository at a pinned commit, builds a code graph, retrieves cited context, proposes a unified diff, runs selected before/after tests in an isolated worker, and records a human review decision.
+PatchProof is a command-line tool for reviewing AI-written Python patches. It applies a diff in a disposable workspace, runs four checks, and returns an evidence verdict with line-level reasons. A separate experiment measures how often those verdicts identify patches that are actually wrong.
 
-**Product promise:** make the review evidence inspectable.  
-**Explicit non-promise:** do not guarantee correctness, security, or autonomous reliability.
+**Product promise:** show how much the tests prove, and publish how reliable that judgment is.  
+**Explicit non-promise:** PatchProof does not guarantee that a patch is correct or secure.
 
-## 2. Problem and opportunity
+## 2. Goals
 
-A model can produce a plausible patch without giving the reviewer enough evidence to evaluate it. PatchProof addresses this by connecting four artifacts that are often separated:
+- G1: Review a diff from any source without needing to know which tool made it.
+- G2: Explain every verdict with reproducible evidence.
+- G3: Detect patches whose passing tests prove little.
+- G4: Measure detection and false-alarm rates on labeled patches.
+- G5: Show which checks are useful and which are not.
+- G6: Run untrusted code only in isolation.
 
-1. Source citations and the exact model-context manifest.
-2. A validated unified diff.
-3. Before/after test commands, exit codes, durations, and sanitized logs.
-4. A human decision and evaluation outcome.
+## 3. Non-goals for the MVP
 
-## 3. Goals
+- Generating or repairing patches with AI.
+- A web dashboard, code graph, database server, or user accounts.
+- Languages other than Python, or test frameworks other than `pytest`.
+- Hosted execution of user code.
+- Automatic merging, pushing, or approval.
+- Proving correctness or security.
 
-### Product goals
+## 4. Users
 
-- G1: Help a reviewer locate relevant code with exact citations.
-- G2: Make model context visible and bounded.
-- G3: Produce a reviewable diff that applies to the pinned commit or fails clearly.
-- G4: Reproduce available failures and collect after-test evidence in isolation.
-- G5: Require a human decision and preserve an audit trail.
-- G6: Publish a small evaluation with failures and limitations.
+- **Python developer reviewing a patch:** "Tell me whether I can rely on these passing tests, and what they missed."
+- **Maintainer:** "Give me a consistent report I can attach to a pull request."
 
-### Release goals
-
-- G7: Deliver a clean repository, safe demo, documentation, and technical walkthrough.
-- G8: Obtain five developer feedback sessions and implement at least one iteration.
-
-## 4. Non-goals for the MVP
-
-- Auto-merge, direct push, or autonomous approval.
-- Unrestricted public code execution.
-- Private repositories, production credentials, or customer data.
-- TypeScript/JavaScript parsing.
-- Custom model training/fine-tuning.
-- Multi-tenant billing, teams, or enterprise administration.
-- Kubernetes or a distributed production platform.
-- A guarantee that passing tests prove correctness or security.
-- Connecting the product or demo to any previous personal/client project.
-
-## 5. Users and jobs to be done
-
-### Primary persona: Python developer/reviewer
-
-**Job:** “When I investigate an issue, help me find the relevant code, inspect a proposed change, and see reproducible evidence before I decide.”
-
-### Secondary persona: maintainer/engineering lead
-
-**Job:** “Show me the diff, test evidence, uncertainty, and human decision so I can review efficiently.”
-
-## 6. Release scope
-
-### P0 — MVP required
-
-- Approved public GitHub import at a pinned commit.
-- Three small public Python repositories with suitable licenses.
-- Python file/symbol/dependency indexing and PostgreSQL metadata.
-- File tree, graph, and accessible list alternative.
-- Keyword/symbol/graph search with exact citations and retrieval trace.
-- Issue input, failing-test selection, and visible context manifest.
-- LLM unified-diff proposal and clean-apply validation.
-- Isolated before/after test execution with resource limits and sanitized logs.
-- Human accept/reject/edit/export and decision record.
-- Ten-case evaluation dataset, dashboard, and exportable report.
-- Safe public demo, README, architecture, setup, tests, and demo video.
-
-### P1 — Add only after P0 is stable
-
-- Semantic/embedding search.
-- AI-generated regression-test proposal with human review.
-- Saved feedback and additional reviewer notes.
-- Additional visualization polish.
-
-### P2 / later
-
-- ZIP import, TypeScript parsing, more languages, IDE/CI integrations, and team workflows.
-
-## 7. User stories and acceptance criteria
+## 5. User stories and acceptance criteria
 
 | ID | User story | Acceptance criteria |
 |---|---|---|
-| US-01 | As a reviewer, I want to import an approved public repository at a pinned commit. | Valid URL/commit succeeds; invalid/private/unsupported input gives a safe error; commit and license are stored. |
-| US-02 | As a reviewer, I want to explore the repository structure and symbol graph. | File tree and graph show real indexed data; list alternative works by keyboard; empty/error states are clear. |
-| US-03 | As a reviewer, I want cited code search. | Every result opens a real file/line at the pinned commit; retrieval trace is visible; no fabricated citation is presented as valid. |
-| US-04 | As a reviewer, I want to describe an issue and select a failing test. | Issue, expected behavior, and test selection are saved; missing test is handled as inconclusive rather than fabricated success. |
-| US-05 | As a reviewer, I want to inspect model context. | Manifest lists included files/lines, exclusions, token estimate, and retrieval rationale before generation. |
-| US-06 | As a reviewer, I want an AI-proposed diff. | Output is a unified diff; it is validated in a disposable copy; invalid output produces a clear failure, not a fake success. |
-| US-07 | As a reviewer, I want before/after test evidence. | Commands, phase, exit code, duration, timeout, and sanitized logs are stored and displayed. |
-| US-08 | As a reviewer, I want the final decision to remain mine. | Accept/reject/edit/export require explicit action; no auto-merge exists; decision references the evidence version. |
-| US-09 | As a maintainer, I want an honest evaluation. | Ten cases have actual outcomes, denominators, failure notes, and downloadable results. |
-| US-10 | As a demo visitor, I want a safe demo and reproducible setup. | Public demo matches its security mode; clean setup works from README; no secrets or open arbitrary execution exist. |
+| US-01 | As a reviewer, I want to check a diff against a local repository. | One command accepts a repository, base commit, diff, and test command; my working files are not changed. |
+| US-02 | As a reviewer, I want to know if the bug was reproduced. | The report shows the target test result before and after the patch. |
+| US-03 | As a reviewer, I want to know if the patch broke anything. | Tests that passed before and fail after are listed by name. |
+| US-04 | As a reviewer, I want to know if tests were weakened. | Removed, skipped, or weakened tests are listed with file and line. |
+| US-05 | As a reviewer, I want to know what the tests would miss. | Each unnoticed break shows its file, line, and exact change. |
+| US-06 | As a reviewer, I want one clear verdict. | The verdict follows the rules in section 7 and lists its reasons. |
+| US-07 | As a maintainer, I want to use the result in scripts. | JSON output and documented exit codes are available. |
+| US-08 | As a reader, I want to know how reliable the verdict is. | Published results include missed bad patches, false alarms, and denominators. |
 
-## 8. Functional requirements
+## 6. Functional requirements
 
 | ID | Priority | Requirement |
 |---|---|---|
-| FR-01 | P0 | **Repository import:** accept an approved public GitHub URL and full commit SHA; store URL, commit, license, status, and timestamps. Reject unsupported/private input safely. |
-| FR-02 | P0 | **Preflight screening:** check repository size/file limits and obvious secret patterns before indexing; exclude `.env`, credentials, keys, and unrelated binary/large files. Screening limitations must be documented. |
-| FR-03 | P0 | **Python indexing:** parse approved Python files into files, symbols, and dependency edges using tree-sitter or Python AST; store source hashes and line ranges. |
-| FR-04 | P0 | **Repository explorer:** provide file tree, graph, and accessible list; show indexing progress and partial-failure details. |
-| FR-05 | P0 | **Cited search:** support keyword/symbol/graph retrieval; return path, line range, commit, score/rank rationale, and a retrieval trace. Semantic search is P1. |
-| FR-06 | P0 | **Issue intake:** capture problem, expected behavior, actual behavior, and selected existing test; validate required fields. |
-| FR-07 | P0 | **Context manifest:** assemble a bounded context pack; display included/excluded files, line ranges, token estimate, and retrieval rationale before model calls. |
-| FR-08 | P0 | **Diff proposal:** request a unified diff using a versioned prompt template and configurable model; treat output as untrusted and validate syntax/application in a disposable copy. |
-| FR-09 | P0 | **Test selection:** select an existing reproducible failing test and relevant suite; if none exists, mark verification inconclusive. Generated tests are P1. |
-| FR-10 | P0 | **Sandbox execution:** run before/after phases in disposable isolated workspaces with non-root user where feasible, no host mounts/Docker socket, disabled network by default, resource/time limits, and sanitized logs. |
-| FR-11 | P0 | **Human review:** provide diff navigation, evidence summary, missing-check warnings, and accept/reject/edit/export actions; store decision and evidence version. |
-| FR-12 | P0 | **Evaluation:** maintain ten ground-truth cases and per-case metrics; export JSON and Markdown with failures and denominators. |
-| FR-13 | P0 | **Deployment modes:** local full workflow; public demo restricted to pre-approved data and read-only/recorded or owner-controlled execution. |
-| FR-14 | P0 | **Documentation:** README, architecture, design reference, setup, test commands, evaluation method, limitations, and security boundaries. |
-| FR-15 | P0 | **Accessibility/responsive behavior:** implement the Design System keyboard, contrast, status, alternative-view, and responsive requirements. |
-| FR-16 | P1 | **Feedback:** collect consented reviewer ratings/comments and link them to a patch/evidence version without collecting unnecessary personal data. |
-| FR-17 | P1 | **Regression-test proposal:** generate a test only with human review and sandbox execution; never count an unreviewed generated test as independent proof. |
+| FR-01 | P0 | **Input:** accept a local Git repository, base commit, unified diff, test command, and optional target tests. Validate inputs before running code. |
+| FR-02 | P0 | **Workspace:** copy the repository at the base commit into a disposable workspace. Never modify the user's working files. |
+| FR-03 | P0 | **Diff handling:** confirm that the diff applies cleanly, and separate its test-file changes from its source changes. |
+| FR-04 | P0 | **Environment:** install dependencies while building the container image, then run all tests with the network disabled. Record the image and package versions. |
+| FR-05 | P0 | **Check 1, bug reproduction:** run the target tests on the original source and again on the patched source. If the diff adds the target tests, add only those test changes to the original source for the "before" run. |
+| FR-06 | P0 | **Check 2, regressions:** run the original test files before and after the source changes. Report tests that change from pass to fail. |
+| FR-07 | P0 | **Check 3, test changes:** compare test files using Python syntax trees. Report deleted tests, added skips, removed assertions, and assertions that became less strict. |
+| FR-08 | P0 | **Check 4, deliberate breaks:** make small changes to the changed source lines and rerun relevant tests, using an established engine where practical. Record caught, not caught, timed out, and invalid breaks. |
+| FR-09 | P0 | **Flaky tests:** repeat baseline runs a configurable number of times. Exclude nothing silently; disagreement affects the verdict as described in section 7. |
+| FR-10 | P0 | **Verdict:** apply the documented rules without using an AI model. |
+| FR-11 | P0 | **Reports:** produce terminal, Markdown, and JSON output as described in the Design System. |
+| FR-12 | P0 | **Evidence identity:** store the commit, diff hash, settings, and tool versions with each report. A changed diff requires a new run. |
+| FR-13 | P0 | **Limits:** support configurable time, memory, CPU, and total-break limits. |
+| FR-14 | P0 | **Experiment runner:** run a versioned dataset without exposing labels to the checks, then calculate the results separately. |
+| FR-15 | P1 | **GitHub Action:** run the tool and post the report on a pull request with minimal permissions. |
+| FR-16 | P1 | **Suggested tests:** propose tests for unnoticed breaks. A person must review them, and they never change the verdict automatically. |
 
-## 9. Core workflows and edge cases
+## 7. Verdict rules
 
-### Happy path
+Apply these rules in order. The first match sets the verdict, but the report still lists every finding.
 
-1. Import approved repository at pinned commit.
-2. Complete preflight and indexing.
-3. Search/explore code and open citations.
-4. Enter issue and select existing failing test.
-5. Review/edit context manifest.
-6. Generate and validate diff.
-7. Run before and after phases in isolation.
-8. Review diff, logs, and missing checks.
-9. Accept/reject/edit/export and record decision.
-10. Include actual outcome in evaluation.
+| Order | Condition | Verdict |
+|---|---|---|
+| 1 | The diff does not apply cleanly | **Failed** |
+| 2 | Setup fails, required test runs time out, or repeated runs disagree on a required test | **Inconclusive** |
+| 3 | A target test fails after the patch, or a previously passing original test now fails | **Failed** |
+| 4 | No target test was given, or it already passed before the patch | **Weak** |
+| 5 | A test was deleted, skipped, or weakened | **Weak** |
+| 6 | Changed source lines were not run by any test | **Weak** |
+| 7 | Check 4 did not finish, or produced no usable breaks | **Inconclusive** |
+| 8 | The share of breaks caught is below the threshold | **Weak** |
+| 9 | None of the above | **Strong** |
 
-### Required edge cases
+**Break score:** caught breaks ÷ (caught + not caught). Report timed-out and invalid breaks separately.
 
-- Invalid URL, commit, license, or unsupported repository size.
-- Private repository or detected likely secret.
-- Parsing failure on one file; show partial index rather than silent success.
-- No search result or low-confidence retrieval.
-- Context exceeds token budget; require user reduction or deterministic truncation with disclosure.
-- Model timeout, malformed output, or diff that does not apply.
-- Missing/flaky test, timeout, infrastructure failure, or inconclusive result.
-- Prompt-injection text in code comments, issue text, or model output.
-- Log containing a likely secret; redact and flag rather than display raw content.
-- Public-demo user attempts an unauthorized import or execution.
+A legitimate patch may intentionally change old behavior and its tests. Rules 3 and 5 can therefore flag a valid change. The report must show the evidence so the reviewer can judge it, and the experiment must count these cases as false alarms where they apply.
 
-## 10. Technical architecture
+The threshold is set using calibration data. Until then, reports must label it **uncalibrated**.
+
+## 8. Command-line interface
 
 ```text
-Next.js / React / TypeScript
-              │ HTTPS
-        FastAPI application
-          │             │
-     PostgreSQL     Context/diff orchestration
-          │             │
-     Metadata       Configurable LLM API
-          │
-   Background worker ── disposable isolated test workspace
-          │
-   Sanitized logs + test evidence
+patchproof check \
+  --repo ./shop-api \
+  --base 4f2a91c \
+  --diff fix-token.diff \
+  --test-command "pytest -q" \
+  --target "tests/test_auth.py::test_expired_token"
 ```
 
-- **Frontend:** Next.js/React/TypeScript; graph and diff views follow the Design System.
-- **Backend:** FastAPI; versioned prompt templates, context manifests, diff validation, and audit records.
-- **Database:** PostgreSQL for metadata and evidence references.
-- **Repository snapshots:** private disposable workspace storage; public demo uses approved data only.
-- **Worker:** background job with isolated test execution and strict resource boundaries.
-- **Model:** configurable provider; record provider/model/version and prompt-template version without logging secrets.
-
-## 11. Data model overview
-
-| Entity | Essential fields |
+| Option | Purpose |
 |---|---|
-| `repositories` | id, approved URL, commit SHA, license, size, status, created_at |
-| `files` | id, repository_id, path, content_hash, language, line_count |
-| `symbols` | id, file_id, name, kind, start_line, end_line |
-| `graph_edges` | id, repository_id, source_id, target_id, edge_type |
-| `analyses` | id, repository_id, issue_text, context_manifest, token_estimate, model_version, prompt_template_version, created_at |
-| `patches` | id, analysis_id, unified_diff, validation_status, review_status, evidence_version, created_at |
-| `test_runs` | id, patch_id, phase, command, status, exit_code, duration_ms, timeout, sanitized_log_ref, created_at |
-| `evaluation_cases` | id, repository_id, issue, ground_truth_json, expected_test, license/source |
-| `evaluation_results` | id, case_id, analysis_id, metrics_json, failure_category, notes |
-| `review_decisions` | id, patch_id, decision, reviewer_note, evidence_version, created_at |
-| `feedback` | id, patch_id, consent, rating, comment, created_at |
+| `--json` | Print the result as JSON. |
+| `--output PATH` | Choose the Markdown report location. |
+| `--timeout SECONDS` | Set the limit for each test run. |
+| `--budget SECONDS` | Set the total limit for Check 4. |
+| `--repeat N` | Set the number of baseline runs. |
+| `--no-color` | Turn off terminal color. |
+| `--verbose` | Show detailed logs. |
 
-Sensitive raw repository content and raw logs must not be placed in public analytics or public evaluation exports.
-
-## 12. API outline
-
-| Method / endpoint | Purpose |
+| Exit code | Meaning |
 |---|---|
-| `POST /api/v1/repositories` | Import an approved repository at a pinned commit. |
-| `GET /api/v1/repositories/{id}` | Retrieve status, commit, license, and index summary. |
-| `GET /api/v1/repositories/{id}/graph` | Retrieve graph data; provide list alternative. |
-| `POST /api/v1/repositories/{id}/search` | Return ranked cited results and retrieval trace. |
-| `POST /api/v1/analyses` | Create issue/context manifest and optionally request a diff. |
-| `GET /api/v1/analyses/{id}` | Retrieve manifest, model metadata, and status. |
-| `POST /api/v1/patches` | Validate/store a proposed unified diff. |
-| `POST /api/v1/patches/{id}/test-runs` | Start an authorized before/after sandbox run. |
-| `GET /api/v1/test-runs/{id}` | Retrieve status, exit code, duration, and sanitized log. |
-| `POST /api/v1/patches/{id}/review` | Record accept/reject/edit/export decision. |
-| `GET /api/v1/evaluations/{id}` | Retrieve aggregate and per-case evaluation evidence. |
+| `0` | Strong |
+| `1` | Weak |
+| `2` | Failed |
+| `3` | Inconclusive |
+| `4` | Invalid input or an internal error |
 
-Public-demo write/execute endpoints must be disabled or owner-authenticated and rate-limited according to the deployment mode.
+## 9. Architecture
 
-## 13. AI and context requirements
+```text
+Command-line interface
+        ↓
+Input validation + diff parser
+        ↓
+Disposable workspace
+        ↓
+Container runner (network disabled for tests)
+        ↓
+Reproduction | Regressions | Test changes | Deliberate breaks
+        ↓
+Verdict rules
+        ↓
+Terminal + Markdown + JSON
 
-- Treat repository code, comments, issue text, retrieved documents, and model output as **untrusted data**.
-- Separate instructions from data; never allow repository text to grant tools, secrets, network access, or approval authority.
-- Use a versioned prompt template and a bounded context manifest.
-- Require citations to resolve to actual indexed file/line ranges; invalid citations are flagged.
-- Require unified-diff output and validate it before display/execution.
-- Record model/provider/version and prompt-template version; avoid logging secrets or unnecessary raw code.
-- Display uncertainty and missing checks; never convert model confidence into a correctness score.
-- Generated tests are not independent proof until reviewed and executed; they can share the same misunderstanding as the patch.
+Experiment runner → runs the same tool → compares verdicts with hidden labels
+```
 
-## 14. Security, privacy, and abuse prevention
+- **Language:** Python.
+- **Isolation:** Docker containers.
+- **Test runner:** `pytest`.
+- **Deliberate breaks:** `mutmut` or another maintained engine, chosen after a small technical trial.
+- **Storage:** JSON files. No database is needed for the MVP.
 
-### Threat model
+Each check returns the same result structure, so it can be tested, removed, or evaluated on its own.
 
-| Threat | Required mitigation |
+## 10. Report data
+
+| Field | Contents |
 |---|---|
-| Malicious repository or prompt injection | Approved repos, untrusted-data handling, no automatic tool authority, human review |
-| Secret exposure | Preflight screening, exclusions, log redaction, public-repo scan before release |
-| Arbitrary code execution | Isolated disposable worker, non-root where feasible, no host mounts/Docker socket, network disabled by default |
-| Resource exhaustion | Repository/file limits, CPU/memory/time limits, queues, rate limits, timeouts |
-| Malicious diff | Disposable-copy validation, diff review, no auto-merge, restricted file scope |
-| Data leakage in logs/exports | Sanitization, private raw storage, public-export review |
-| Demo abuse | Read-only/pre-approved public mode; owner authentication for any enabled execution |
-| Benchmark manipulation | Versioned dataset, all cases reported, denominators and failures visible |
+| `schema_version` | Version of the report format |
+| `run` | Commit, diff hash, settings, tool versions, start time, and duration |
+| `verdict` | Verdict, matching rule, and reasons |
+| `checks[]` | Name, status, summary, duration, and findings |
+| `tests[]` | Test name with before and after results |
+| `test_changes[]` | Type, file, line, and description |
+| `breaks[]` | File, line, original code, changed code, and result |
+| `not_checked[]` | Checks that did not run and why |
 
-These controls reduce risk; they do **not** justify a claim that the system is completely secure.
+## 11. Edge cases
 
-## 15. Evaluation requirements
+- The repository has uncommitted changes.
+- The diff changes only tests, only documentation, or non-Python files.
+- The target test does not exist until the diff is applied.
+- The original test suite already has failures.
+- A test passes alone but fails with the full suite.
+- A deliberate break causes an endless loop.
+- A break does not change behavior, so no test can catch it.
+- Dependencies cannot be installed or have changed since the base commit.
+- The diff changes test settings, CI files, or `conftest.py`.
+- The diff tries to write outside the repository.
 
-Create ten small public Python issues with versioned ground truth. For each case store repository/commit, issue, expected file(s), runnable test, and source/license.
+Each case needs a defined result and an automated test.
 
-Report:
+## 12. Security and privacy
 
-- File localization@5.
-- Failure-reproduction rate among runnable cases.
-- Clean-apply rate among proposed diffs.
-- Before/after test outcomes with selected commands.
-- Human approval/rejection rate.
-- Unsupported-answer rate from manual review.
-- EBRC workflow-completion rate.
-- Failure categories and limitations.
+| Threat | Required protection |
+|---|---|
+| Malicious repository or patch code | Disposable container, non-root user, no Docker socket, and no access to the user's home folder |
+| Data sent out by tests | Network disabled during test runs |
+| Malicious dependency during installation | Install inside the image build, never on the host, and without user credentials |
+| Resource exhaustion | CPU, memory, process, and time limits |
+| Diff writing outside the workspace | Reject absolute paths, parent-folder paths, and unsafe links |
+| Secrets in logs | Do not pass host environment variables; redact likely secrets |
+| Misleading text in code or logs | Verdict rules do not use an AI model |
 
-Every percentage needs a numerator and denominator. Do not remove difficult cases or alter ground truth to improve results. A passing test is evidence about that test, not proof of complete correctness.
+PatchProof sends no code or usage data to outside services. Containers reduce risk but do not make untrusted code completely safe.
 
-## 16. Non-functional requirements
+## 13. Evaluation requirements
 
-- **Performance targets for the small demo dataset:** interactive search target under 2 seconds at p95 after indexing; test timeout configurable with a documented maximum. Measure and report actual results rather than claiming targets were met.
-- **Reliability:** failed imports/indexing/test runs must produce explicit statuses and preserve available evidence.
-- **Compatibility:** current versions of major desktop browsers; responsive single-column layout on smaller screens.
-- **Accessibility:** WCAG 2.2 AA target as specified in the Design System.
-- **Maintainability:** typed API contracts, modular parser/retrieval/worker components, automated tests, and reproducible setup.
-- **Observability:** structured status/events and sanitized diagnostic logs; no sensitive code content in analytics.
-- **Cost control:** configurable model provider, context budgets, cached indexing where safe, and usage limits for public demos.
+**Question:** Among AI-written patches that pass the visible tests, can PatchProof identify the ones that are wrong?
 
-## 17. Privacy-preserving product events
+### Dataset
 
-Record only necessary events such as `repository_imported`, `index_completed`, `search_completed`, `diff_validated`, `test_run_completed`, `review_decision_recorded`, and `evaluation_exported`, with timestamp, status, duration, and non-sensitive identifiers. Do not send source code, issue text, logs, secrets, or feedback content to third-party analytics.
+- Use Python bugs with known fixes, clear sources, and suitable licenses.
+- Record the bug, base commit, patch, patch source, visible tests, hidden tests, and label.
+- Include only patches that pass their visible tests, and record how many were excluded.
+- Include both correct and incorrect patches, and state the balance.
+- Split by bug into calibration and test sets.
+- Choose the dataset size before running the test set, and explain what a sample of that size can and cannot show.
 
-## 18. Milestones and exit criteria
+### Labels
 
-| Phase | Build focus | Exit criterion |
+- A patch is **incorrect** if it fails a valid hidden test or manual review confirms wrong behavior.
+- A patch is **correct** if it passes the hidden tests and manual review finds no wrong behavior.
+- Mark unclear cases **disputed** and report them separately.
+- Finish labeling before viewing PatchProof's verdicts.
+
+### Reporting
+
+- Report every measure defined in End Goal and Success Metrics.
+- Publish each patch's verdict, label, and reasons where licenses allow.
+- Describe missed bad patches and false alarms individually.
+- Do not change thresholds or labels after seeing the test results. Record any correction publicly.
+
+## 14. Non-functional requirements
+
+- **Reliability:** a failed step produces a clear status and preserves completed evidence.
+- **Repeatability:** the same inputs, image, and settings should produce the same verdict.
+- **Performance:** Check 4 stays within its configured time budget. Measure run times before setting targets.
+- **Compatibility:** support Linux and macOS first; document Windows support after testing it.
+- **Maintainability:** typed code, separate check modules, and automated tests.
+
+## 15. Build order
+
+| Phase | Focus | Exit criterion |
 |---|---|---|
-| 1 | Import, preflight, Python indexing, graph, cited search | One repository can be explored with real citations and an accessible alternative |
-| 2 | Issue/context manifest, diff proposal/validation, sandbox before/after, human review | One known issue completes the full evidence workflow |
-| 3 | Ten-case evaluation, dashboard, safe deployment, documentation | Public demo and reproducible evaluation report exist |
-| 4 | Five developer sessions, iteration, tests, video, final audit | Feedback-driven change is implemented and all release gates are reviewed |
+| 1 | Input, disposable workspace, container, and Checks 1 and 2 | One known bug produces a correct before-and-after report |
+| 2 | Checks 3 and 4, verdict rules, and full reports | Each verdict has a reproducible example |
+| 3 | Dataset, labels, calibration, and experiment | Results and failures are published |
+| 4 | Developer feedback, documentation, and release checks | At least one feedback-based change is complete |
 
-## 19. Risks and mitigations
+## 16. Risks
 
-| Risk | Mitigation |
+| Risk | Response |
 |---|---|
-| Scope creep | Python only, three repos, ten cases; defer semantic search and extra languages |
-| Hallucinated citations/patches | Resolve citations, validate diffs, show uncertainty, require human review |
-| Prompt injection | Untrusted-data boundaries, no automatic authority, restricted tools |
-| Sandbox escape or abuse | Isolation, limits, no public arbitrary execution, security review |
-| Flaky tests | Record repeats/environment, mark inconclusive, avoid cherry-picking |
-| Evaluation overfitting | Versioned held-out cases where feasible, publish all failures |
-| Model/API cost | Context budgets, caching, usage limits, configurable provider |
-| Repository license/privacy issue | Use approved appropriately licensed public repos and synthetic data |
-| Weak baseline | Narrow the demo and publish limitations rather than hiding results |
+| Too few incorrect patches for a useful result | Collect patches from several tools, and state the uncertainty |
+| Visible or hidden tests are flawed | Use manual review and publish disputed cases |
+| Check 4 is too slow | Limit it to changed lines and relevant tests |
+| Deliberate breaks that change nothing lower the score | Show them for review and measure the effect on false alarms |
+| Similar tools improve or add the same features | Focus on published reliability results |
+| Known bugs may have appeared in AI training data | Record patch sources and state this limitation |
 
-## 20. Release acceptance checklist
+## 17. Release checklist
 
-- [ ] All P0 user stories have implemented acceptance evidence.
-- [ ] Clean setup and documented tests pass in a fresh environment.
-- [ ] Public demo matches its declared read-only/owner-controlled mode.
-- [ ] No known secrets, private data, host paths, or unrestricted execution are exposed.
-- [ ] Citations resolve and diffs are validated.
-- [ ] Before/after evidence includes commands, exit codes, durations, and sanitized logs.
-- [ ] Human review is mandatory; no auto-merge exists.
-- [ ] Ten evaluation cases and actual failures are published with denominators.
-- [ ] Five feedback sessions and at least one iteration are documented.
-- [ ] Design accessibility checklist is complete.
-- [ ] README, architecture, limitations, security boundaries, and video/transcript are available.
-- [ ] Every public claim is supported by the implementation and measured results.
+- [ ] All P0 requirements have automated tests or recorded evidence.
+- [ ] Setup works on a clean machine.
+- [ ] The user's working files are never changed.
+- [ ] Tests run without network access.
+- [ ] Every verdict matches the rules in section 7.
+- [ ] The experiment can be reproduced from documented commands.
+- [ ] Results include missed bad patches, false alarms, and limitations.
+- [ ] No secrets or private data appear in the repository or reports.
+- [ ] Every public claim is supported by measured evidence.
 
-## 21. Decisions to confirm before implementation
+## 18. Decisions to confirm before implementation
 
-1. Final three public repositories and their licenses/pinned commits.
-2. LLM provider and local development budget.
-3. Hosting/worker arrangement and whether the public demo uses recorded evidence or owner-controlled execution.
-4. Test-framework choices for each demo repository.
-5. Five independent developer reviewers and consent/feedback method.
-6. Final performance targets after measuring the small-demo baseline.
+1. The engine used for deliberate breaks.
+2. The source of bugs and AI-written patches.
+3. The dataset size and calibration split.
+4. The default time, memory, and repeat limits.
+5. The Python versions supported first.
