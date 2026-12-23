@@ -1,7 +1,7 @@
 # PatchProof — Product Documentation
 
 **Version:** 0.2  
-**Status:** Phases 1 and 2 built (all four checks); [first accuracy pilot](../experiments/pilot/README.md) done, with weak results  
+**Status:** Phases 1 and 2 built (all four checks); two [accuracy](../experiments/pilot/README.md) [experiments](../experiments/real_bugs/README.md) done; the verdict does not predict correctness  
 **Owner:** Uttam Kumar Bhartiya  
 
 ## Product one-liner

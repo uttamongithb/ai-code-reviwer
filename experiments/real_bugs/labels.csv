@@ -1,0 +1,67 @@
+id,bug,label,failed_hidden,systems
+pylint-6528-027105,pylint-dev__pylint-6528,correct,,verified/20251103_SalesforceAIResearch_SAGE_OpenHands
+pylint-6528-05e211,pylint-dev__pylint-6528,correct,,verified/20241213_devlo
+pylint-6528-0b798f,pylint-dev__pylint-6528,correct,,verified/20250503_patchpilot-v1.1-o4-mini
+pylint-6528-0d933f,pylint-dev__pylint-6528,correct,,verified/20241029_OpenHands-CodeAct-2.1-sonnet-20241022
+pylint-6528-1a0fe9,pylint-dev__pylint-6528,wrong,tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-failing.py] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-ignored_subdirectory] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-paths-.*directory/ignored.*] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-paths-.*ignored.*/failing.*] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-patterns-failing.*] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-patterns-ignored_*],verified/20250528_patchpilot_Co-PatcheR
+pylint-6528-28c1d0,pylint-dev__pylint-6528,wrong,tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-failing.py] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-ignored_subdirectory] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-paths-.*directory/ignored.*] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-paths-.*ignored.*/failing.*] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-patterns-failing.*] tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-patterns-ignored_*],verified/20250122_autocoderover-v2.1-claude-3-5-sonnet-20241022
+pylint-6528-943a54,pylint-dev__pylint-6528,wrong,tests/lint/unittest_lint.py::test_recursive_ignore[--ignore-patterns-ignored_*] tests/test_self.py::TestRunTC::test_ignore_pattern_recursive,verified/20241125_enginelabs
+pytest-7490-009248,pytest-dev__pytest-7490,correct,,verified/20250915_JoyCode
+pytest-7490-01c70c,pytest-dev__pytest-7490,correct,,verified/20251021_SalesforceAIResearch_SAGE_bash_only
+pytest-7490-058190,pytest-dev__pytest-7490,correct,,verified/20240924_solver
+pytest-7490-0aba31,pytest-dev__pytest-7490,wrong,testing/test_skipping.py::TestXFail::test_dynamic_xfail_set_during_runtest_passed_strict,verified/20250122_autocoderover-v2.1-claude-3-5-sonnet-20241022
+pytest-7490-0dbb4e,pytest-dev__pytest-7490,correct,,verified/20241213_devlo
+pytest-7490-4939fe,pytest-dev__pytest-7490,wrong,testing/test_skipping.py::TestXFail::test_dynamic_xfail_set_during_runtest_passed_strict,verified/20250224_tools_claude-3-7-sonnet
+pytest-7490-a69ef2,pytest-dev__pytest-7490,wrong,testing/test_skipping.py::TestXFail::test_dynamic_xfail_set_during_runtest_passed_strict,verified/20250728_zai_glm4-5
+pytest-7490-d5747a,pytest-dev__pytest-7490,wrong,testing/test_skipping.py::TestXFail::test_dynamic_xfail_set_during_runtest_passed_strict,verified/20251014_Lingxi_kimi_k2
+seaborn-3069-0650f7,mwaskom__seaborn-3069,correct,,verified/20251021_SalesforceAIResearch_SAGE_bash_only
+seaborn-3069-099382,mwaskom__seaborn-3069,correct,,verified/20250228_epam-ai-run-claude-3-5-sonnet
+seaborn-3069-0d523a,mwaskom__seaborn-3069,correct,,verified/20250819_ACoder
+seaborn-3069-111a41,mwaskom__seaborn-3069,correct,,verified/20250929_Prometheus_v1.2_gpt5 verified/20251015_Prometheus_v1.2.1_gpt5
+seaborn-3069-d6581b,mwaskom__seaborn-3069,wrong,tests/_core/test_plot.py::TestScaling::test_nominal_y_axis_tweaks,verified/20250806_SWE-Exp_DeepSeek-V3
+seaborn-3187-00d1f4,mwaskom__seaborn-3187,wrong,tests/test_relational.py::TestRelationalPlotter::test_legend_has_no_offset,verified/20250214_agentless_lite_o3_mini
+seaborn-3187-0d311e,mwaskom__seaborn-3187,wrong,tests/test_relational.py::TestRelationalPlotter::test_legend_has_no_offset,verified/20250924_artemis_agent_v2
+seaborn-3187-0e030b,mwaskom__seaborn-3187,wrong,tests/test_relational.py::TestRelationalPlotter::test_legend_has_no_offset,verified/20241029_OpenHands-CodeAct-2.1-sonnet-20241022
+seaborn-3187-240b2a,mwaskom__seaborn-3187,wrong,tests/test_relational.py::TestRelationalPlotter::test_legend_has_no_offset,verified/20250623_warp
+seaborn-3187-397593,mwaskom__seaborn-3187,correct,,verified/20250612_trae
+seaborn-3187-5e76aa,mwaskom__seaborn-3187,correct,,verified/20250522_sweagent_claude-4-sonnet-20250514
+seaborn-3187-88a1ad,mwaskom__seaborn-3187,correct,,verified/20250804_epam-ai-run-claude-4-sonnet
+seaborn-3187-9b1adf,mwaskom__seaborn-3187,correct,,verified/20250603_Refact_Agent_claude-4-sonnet
+sympy-13091-0973db,sympy__sympy-13091,wrong,sympy/core/tests/test_numbers.py::test_comparisons_with_unknown_type,verified/20250710_bloop
+sympy-13091-1553f5,sympy__sympy-13091,correct,,verified/20251215_livesweagent_claude-opus-4-5
+sympy-13091-1d25e2,sympy__sympy-13091,correct,,verified/20251021_SalesforceAIResearch_SAGE_bash_only
+sympy-13091-1eb8ee,sympy__sympy-13091,wrong,sympy/core/tests/test_numbers.py::test_comparisons_with_unknown_type,verified/20250929_Prometheus_v1.2_gpt5 verified/20251015_Prometheus_v1.2.1_gpt5
+sympy-13091-34a08a,sympy__sympy-13091,correct,,verified/20250928_trae_doubao_seed_code
+sympy-13091-403fc8,sympy__sympy-13091,correct,,verified/20250524_openhands_claude_4_sonnet verified/20250610_augment_agent_v1 verified/20250715_qodo_command verified/20250731_harness_ai verified/20250804_epam-ai-run-claude-4-sonnet verified/20250805-openhands-Qwen3-Coder-480B-A35B-Instruct
+sympy-13091-45e359,sympy__sympy-13091,wrong,sympy/core/tests/test_numbers.py::test_comparisons_with_unknown_type,verified/20250503_patchpilot-v1.1-o4-mini
+sympy-13091-4cd17b,sympy__sympy-13091,wrong,sympy/core/tests/test_numbers.py::test_comparisons_with_unknown_type,verified/20250117_wandb_programmer_o1_crosscheck5
+sympy-14248-03998f,sympy__sympy-14248,wrong,sympy/printing/pretty/tests/test_pretty.py::test_MatrixSymbol_printing sympy/printing/tests/test_latex.py::test_MatrixSymbol_printing sympy/printing/tests/test_str.py::test_MatrixSymbol_printing,verified/20250522_sweagent_claude-4-sonnet-20250514
+sympy-14248-0941ff,sympy__sympy-14248,wrong,sympy/printing/pretty/tests/test_pretty.py::test_MatrixSymbol_printing sympy/printing/tests/test_latex.py::test_MatrixSymbol_printing,verified/20250804_epam-ai-run-claude-4-sonnet
+sympy-14248-379cf2,sympy__sympy-14248,wrong,sympy/printing/pretty/tests/test_pretty.py::test_MatrixSymbol_printing sympy/printing/tests/test_latex.py::test_MatrixSymbol_printing sympy/printing/tests/test_str.py::test_MatrixSymbol_printing,verified/20250611_moatless_claude-4-sonnet-20250514
+sympy-14531-016faf,sympy__sympy-14531,correct,,verified/20251215_livesweagent_claude-opus-4-5
+sympy-14531-047e2b,sympy__sympy-14531,correct,,verified/20241213_devlo
+sympy-14531-082137,sympy__sympy-14531,correct,,verified/20240920_solver
+sympy-14531-105250,sympy__sympy-14531,wrong,sympy/printing/tests/test_python.py::test_python_relational,verified/20241022_tools_claude-3-5-haiku
+sympy-14531-1285c3,sympy__sympy-14531,wrong,sympy/printing/tests/test_python.py::test_python_relational,verified/20241028_solver
+sympy-14531-146afa,sympy__sympy-14531,correct,,verified/20250710_bloop
+sympy-14531-1bcb18,sympy__sympy-14531,wrong,sympy/printing/tests/test_python.py::test_python_relational,verified/20241030_nfactorial
+sympy-14531-384b84,sympy__sympy-14531,wrong,sympy/printing/tests/test_python.py::test_python_relational,verified/20241212_epam-ai-run-claude-3-5-sonnet
+sympy-15809-142c49,sympy__sympy-15809,correct,,verified/20250515_Refact_Agent
+sympy-15809-1920e0,sympy__sympy-15809,correct,,verified/20241028_solver
+sympy-15809-2ae530,sympy__sympy-15809,correct,,verified/20241125_enginelabs
+sympy-15809-38d0f4,sympy__sympy-15809,correct,,verified/20240924_solver
+sympy-15809-932f7a,sympy__sympy-15809,wrong,sympy/functions/elementary/tests/test_miscellaneous.py::test_Max,verified/20240612_MASAI_gpt4o
+sympy-17139-0946e1,sympy__sympy-17139,correct,,verified/20250515_Refact_Agent
+sympy-17139-0c0806,sympy__sympy-17139,wrong,sympy/simplify/tests/test_fu.py::test__TR56,verified/20241128_SWE-Fixer_Qwen2.5-7b-retriever_Qwen2.5-72b-editor_20241128 verified/20250214_agentless_lite_o3_mini verified/20250226_swerl_llama3_70b verified/20250306_SWE-Fixer_Qwen2.5-7b-retriever_Qwen2.5-72b-editor lite/20241128_SWE-Fixer_Qwen2.5-7b-retriever_Qwen2.5-72b-editor_20241128
+sympy-17139-0ff97c,sympy__sympy-17139,correct,,verified/20241022_tools_claude-3-5-haiku
+sympy-17139-148953,sympy__sympy-17139,wrong,sympy/simplify/tests/test_fu.py::test__TR56,verified/20241023_emergent
+sympy-17139-1acbbf,sympy__sympy-17139,correct,,verified/20241030_nfactorial
+sympy-17139-1b3d32,sympy__sympy-17139,correct,,verified/20251102_aide-platform_claude4.5sonnet lite/20250625_ExpeRepair-v1_claude-4-sonnet-20250514
+sympy-17139-2c01fa,sympy__sympy-17139,wrong,sympy/simplify/tests/test_fu.py::test__TR56,verified/20250511_sweagent_lm_32b
+sympy-17139-36b3f9,sympy__sympy-17139,wrong,sympy/simplify/tests/test_fu.py::test__TR56,lite/20250911_isea_claude-3.5-sonnet-20241022
+sympy-20049-042d6a,sympy__sympy-20049,correct,,lite/20250906_KGCompass_claude-4-sonnet-20250514
+sympy-20049-06b221,sympy__sympy-20049,wrong,sympy/physics/vector/tests/test_point.py::test_auto_point_vel_multiple_point_path sympy/physics/vector/tests/test_point.py::test_auto_point_vel_shortest_path,lite/20240620_sweagent_claude3.5sonnet
+sympy-20049-3aae72,sympy__sympy-20049,correct,,lite/20251112_XAgent_claude-4-sonnet-20250514
+sympy-20049-690b69,sympy__sympy-20049,correct,,lite/20250425_Refact_Agent
+sympy-20049-8fd03e,sympy__sympy-20049,correct,,lite/20251009_MAYA_claude-sonnet-4-5-20250929
+sympy-20049-c50096,sympy__sympy-20049,wrong,sympy/physics/vector/tests/test_point.py::test_auto_point_vel_multiple_point_path sympy/physics/vector/tests/test_point.py::test_auto_point_vel_shortest_path,lite/20240725_opendevin_codeact_v1.8_claude35sonnet

@@ -1,7 +1,7 @@
 # PatchProof — Design System
 
 **Document version:** 0.2  
-**Status:** Phases 1 and 2 built (all four checks); [first accuracy pilot](../experiments/pilot/README.md) done, with weak results  
+**Status:** Phases 1 and 2 built (all four checks); two [accuracy](../experiments/pilot/README.md) [experiments](../experiments/real_bugs/README.md) done; the verdict does not predict correctness  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [End Goal](02_End_Goal_and_Success_Metrics.md) · [PRD](04_PRD.md)
 
 ## 1. Design purpose

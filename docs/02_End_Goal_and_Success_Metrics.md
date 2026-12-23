@@ -1,7 +1,7 @@
 # PatchProof — End Goal and Success Metrics
 
 **Document version:** 0.2  
-**Status:** Phases 1 and 2 built (all four checks); [first accuracy pilot](../experiments/pilot/README.md) done, with weak results  
+**Status:** Phases 1 and 2 built (all four checks); two [accuracy](../experiments/pilot/README.md) [experiments](../experiments/real_bugs/README.md) done; the verdict does not predict correctness  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [Design System](03_Design_System.md) · [PRD](04_PRD.md)
 
 ## 1. Product end goal

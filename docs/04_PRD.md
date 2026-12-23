@@ -1,7 +1,7 @@
 # PatchProof — Product Requirements Document (PRD)
 
 **Version:** 0.2  
-**Status:** Phases 1 and 2 built (all four checks); [first accuracy pilot](../experiments/pilot/README.md) done, with weak results  
+**Status:** Phases 1 and 2 built (all four checks); two [accuracy](../experiments/pilot/README.md) [experiments](../experiments/real_bugs/README.md) done; the verdict does not predict correctness  
 **Owner:** Uttam Kumar Bhartiya  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md)
 
@@ -261,10 +261,10 @@ PatchProof sends no code or usage data to outside services. Containers reduce ri
 
 ## 18. Experiment decisions
 
-**Pilot (done):** AI-written HumanEval solutions published by EvalPlus, 185 patches, split by task into calibration and test. Details and results are in the [pilot report](../experiments/pilot/README.md). It did not show that the verdict identifies wrong patches, so Phase 3 stays open.
+**Pilot (done):** 185 AI-written solutions to small HumanEval tasks. The result could be luck. See the [pilot report](../experiments/pilot/README.md).
 
-**Still to decide for the main experiment:**
+**Real bugs (done):** 66 AI-written patches for 10 bugs from SWE-bench. PatchProof flagged correct patches more often than wrong ones. See the [real-bug report](../experiments/real_bugs/README.md).
 
-1. The source of bug fixes from real repositories, with hidden tests.
-2. The dataset size. The pilot's 15 wrong test patches were too few to measure a small effect.
-3. Whether Check 4 stays in the verdict if it again adds nothing beyond finding untested lines.
+**Outcome:** following the decision rule in End Goal and Success Metrics, PatchProof is an evidence report without a reliability claim. Untested changed lines are useful to show, but they do not separate wrong patches from correct ones.
+
+**Still to decide:** whether Strong and Weak should be renamed, because readers may take them as a judgment of the patch.

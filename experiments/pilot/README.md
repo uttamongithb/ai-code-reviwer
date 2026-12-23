@@ -70,7 +70,7 @@ Another 44 solutions had no usable code. The reasons for each disputed label are
 - PatchProof is described as an evidence report. No claim is made that its verdict predicts correctness.
 - The default threshold stays at 0.8 and stays marked as uncalibrated. The value chosen here did not help on the test split.
 - No rule was changed in response to these results.
-- The next experiment should use bug fixes from real repositories, where Checks 2 and 3 can matter.
+- The next experiment should use bug fixes from real repositories. It is now done: see the [real-bug report](../real_bugs/README.md).
 
 ## Files
 

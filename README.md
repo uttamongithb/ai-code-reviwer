@@ -11,7 +11,7 @@ PatchProof reviews a Python patch by running your tests before and after it, ins
 | 3. Weakened tests | Did the patch delete, skip, or loosen any tests? |
 | 4. Deliberate breaks | Do the tests notice when the changed lines are wrong? |
 
-> **Early version. Strong does not mean correct.** In a [first test](experiments/pilot/README.md) on small AI-written functions, PatchProof flagged 5 of 15 wrong patches and 9 of 73 correct ones, which could be luck. Use it to find untested code, not to approve patches. The 80% limit for deliberate breaks is a starting guess.
+> **PatchProof finds untested code. It cannot tell you whether a patch is correct.** On [66 AI-written patches for real bugs](experiments/real_bugs/README.md), it flagged 26 of 35 correct patches and only 17 of 30 wrong ones. A [smaller first test](experiments/pilot/README.md) was not convincing either. Weak means part of the change is untested, not that the patch is wrong. Strong does not mean correct.
 
 ## Install
 
