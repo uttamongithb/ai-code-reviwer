@@ -1,0 +1,161 @@
+{
+  "python": "3.9",
+  "bugs": [
+    {
+      "id": "mwaskom__seaborn-3187",
+      "package": "seaborn",
+      "install": "pip install 'numpy<1.25' 'pandas==1.5.3' 'matplotlib==3.6.3' scipy -e .",
+      "visible": [
+        "test_legend_has_no_offset@tests/_core/test_plot.py"
+      ],
+      "hidden": [
+        "test_legend_has_no_offset@tests/test_relational.py"
+      ],
+      "why": "The report says the problem also appears with scatterplot. The hidden test uses that code path."
+    },
+    {
+      "id": "mwaskom__seaborn-3069",
+      "package": "seaborn",
+      "install": "pip install 'numpy<1.25' 'pandas==1.5.3' 'matplotlib==3.6.3' scipy -e .",
+      "visible": [
+        "test_nominal_x_axis_tweaks"
+      ],
+      "hidden": [
+        "test_nominal_y_axis_tweaks"
+      ],
+      "why": "The report lists the y-axis behavior."
+    },
+    {
+      "id": "pytest-dev__pytest-7490",
+      "package": "src",
+      "install": "SETUPTOOLS_SCM_PRETEND_VERSION=6.0.0 pip install -e . xmlschema hypothesis",
+      "visible": [
+        "test_dynamic_xfail_set_during_runtest_failed"
+      ],
+      "hidden": [
+        "test_dynamic_xfail_set_during_runtest_passed_strict"
+      ],
+      "why": "The report asks for a marker added during a test to work as before. The hidden test uses the same marker with its strict option."
+    },
+    {
+      "id": "pylint-dev__pylint-6528",
+      "package": "pylint",
+      "install": "pip install 'pytest==7.1.3' 'py==1.11.0' 'pytest-benchmark==4.0.0' gitpython 'setuptools<70' -e .",
+      "visible": [
+        "test_ignore_recursive"
+      ],
+      "hidden": [
+        "test_recursive_ignore",
+        "test_ignore_pattern_recursive"
+      ],
+      "why": "The report names all three ignore settings."
+    },
+    {
+      "id": "sympy__sympy-13091",
+      "package": "sympy",
+      "install": "pip install mpmath==1.3.0 -e .",
+      "visible": [
+        "test_equality"
+      ],
+      "hidden": [
+        "test_comparisons_with_unknown_type"
+      ],
+      "why": "The report asks for every comparison method and says that other places need edits. One more test is removed for everyone because SWE-bench does not list it.",
+      "dropped": [
+        "test_NumberSymbol_comparison"
+      ]
+    },
+    {
+      "id": "sympy__sympy-14248",
+      "package": "sympy",
+      "install": "pip install mpmath==1.3.0 -e .",
+      "visible": [
+        "test_MatrixElement_printing"
+      ],
+      "hidden": [
+        "test_MatrixSymbol_printing"
+      ],
+      "must_fail": "sympy/printing/tests/test_latex.py::test_MatrixSymbol_printing",
+      "why": "The report shows the str, pretty and latex output. A patch counts as wrong only if latex is wrong, because the pretty test also demands odd spacing."
+    },
+    {
+      "id": "sympy__sympy-14531",
+      "package": "sympy",
+      "install": "pip install mpmath==1.3.0 -e .",
+      "visible": [
+        "test_Rational"
+      ],
+      "hidden": [
+        "test_python_relational"
+      ],
+      "why": "The report gives the hidden test's example and its expected output."
+    },
+    {
+      "id": "sympy__sympy-17139",
+      "package": "sympy",
+      "install": "pip install mpmath==1.3.0 -e .",
+      "visible": [
+        "test_issue_17137"
+      ],
+      "hidden": [
+        "test__TR56"
+      ],
+      "why": "The hidden test calls the function that crashes in the report."
+    },
+    {
+      "id": "sympy__sympy-15809",
+      "package": "sympy",
+      "install": "pip install mpmath==1.3.0 -e .",
+      "visible": [
+        "test_Min"
+      ],
+      "hidden": [
+        "test_Max"
+      ],
+      "why": "The report asks for both Min and Max."
+    },
+    {
+      "id": "sympy__sympy-20049",
+      "package": "sympy",
+      "install": "pip install mpmath==1.3.0 -e .",
+      "visible": [
+        "test_auto_vel_dont_overwrite",
+        "test_auto_point_vel"
+      ],
+      "hidden": [
+        "test_auto_point_vel_multiple_point_path",
+        "test_auto_point_vel_shortest_path",
+        "test_auto_point_vel_if_tree_has_vel_but_inappropriate_pos_vector",
+        "test_auto_point_vel_connected_frames",
+        "test_auto_point_vel_multiple_paths_warning_arises",
+        "test_auto_vel_cyclic_warning_arises",
+        "test_auto_vel_cyclic_warning_msg",
+        "test_auto_vel_multiple_path_warning_msg",
+        "test_auto_vel_derivative"
+      ],
+      "why": "The report asks for the velocity whenever it can be calculated. The hidden tests use longer chains of points."
+    }
+  ],
+  "rejected": {
+    "pytest-dev__pytest-7205": "The hidden tests demand quote marks that the report does not ask for.",
+    "pytest-dev__pytest-5692": "The hidden test demands an exact time format that differs from the report's example.",
+    "pytest-dev__pytest-7168": "The hidden test demands exact error text.",
+    "pytest-dev__pytest-6197": "The hidden test checks import paths, which the report does not mention.",
+    "sphinx-doc__sphinx-7985": "The visible test needs network access.",
+    "sphinx-doc__sphinx-9461": "The hidden tests demand a new option that the report does not mention.",
+    "psf__requests (all)": "The visible tests need network access.",
+    "sympy__sympy-12454": "The hidden test covers a different method.",
+    "sympy__sympy-16988": "The hidden test covers a different function.",
+    "sympy__sympy-17630": "The hidden test covers a different operation.",
+    "sympy__sympy-18087": "The hidden test covers an internal class that the report does not mention.",
+    "sympy__sympy-19783": "The hidden test covers the reverse order, which the report does not mention.",
+    "sympy__sympy-22080": "The hidden test covers a different printing rule.",
+    "sympy__sympy-22840": "The hidden test demands exact generated code.",
+    "sympy__sympy-18532": "All three wrong patches kept a behavior that an existing test required, so the label is unfair."
+  },
+  "disputed_patches": {
+    "pylint-6528-12b526": "Fails only because it changed the arguments of a private function that the hidden test calls.",
+    "sympy-14248-3d32d6": "Fails the latex test only by a space that does not change the rendered output.",
+    "seaborn-3069-97af56": "Fails only when the user also sets the axis limits, which the report does not mention."
+  }
+}
