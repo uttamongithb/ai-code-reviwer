@@ -11,7 +11,7 @@ PatchProof reviews a Python patch by running your tests before and after it, ins
 | 3. Weakened tests | Did the patch delete, skip, or loosen any tests? |
 | 4. Deliberate breaks | Do the tests notice when the changed lines are wrong? |
 
-> **Early version.** All four checks work, but how often the verdict is right has not been measured yet. The 80% limit for deliberate breaks is a starting guess.
+> **Early version. Strong does not mean correct.** In a [first test](experiments/pilot/README.md) on small AI-written functions, PatchProof flagged 5 of 15 wrong patches and 9 of 73 correct ones, which could be luck. Use it to find untested code, not to approve patches. The 80% limit for deliberate breaks is a starting guess.
 
 ## Install
 

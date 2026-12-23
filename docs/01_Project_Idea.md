@@ -1,7 +1,7 @@
 # PatchProof — Project Idea
 
 **Document version:** 0.2  
-**Status:** Phases 1 and 2 built (all four checks); the experiment is not done yet  
+**Status:** Phases 1 and 2 built (all four checks); [first accuracy pilot](../experiments/pilot/README.md) done, with weak results  
 **Related documents:** [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md) · [PRD](04_PRD.md)
 
 ## 1. Elevator pitch

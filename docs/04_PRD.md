@@ -1,7 +1,7 @@
 # PatchProof — Product Requirements Document (PRD)
 
 **Version:** 0.2  
-**Status:** Phases 1 and 2 built (all four checks); the experiment is not done yet  
+**Status:** Phases 1 and 2 built (all four checks); [first accuracy pilot](../experiments/pilot/README.md) done, with weak results  
 **Owner:** Uttam Kumar Bhartiya  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [End Goal](02_End_Goal_and_Success_Metrics.md) · [Design System](03_Design_System.md)
 
@@ -259,7 +259,12 @@ PatchProof sends no code or usage data to outside services. Containers reduce ri
 - [ ] No secrets or private data appear in the repository or reports.
 - [ ] Every public claim is supported by measured evidence.
 
-## 18. Decisions to confirm before the experiment
+## 18. Experiment decisions
 
-1. The source of bugs and AI-written patches.
-2. The dataset size and calibration split.
+**Pilot (done):** AI-written HumanEval solutions published by EvalPlus, 185 patches, split by task into calibration and test. Details and results are in the [pilot report](../experiments/pilot/README.md). It did not show that the verdict identifies wrong patches, so Phase 3 stays open.
+
+**Still to decide for the main experiment:**
+
+1. The source of bug fixes from real repositories, with hidden tests.
+2. The dataset size. The pilot's 15 wrong test patches were too few to measure a small effect.
+3. Whether Check 4 stays in the verdict if it again adds nothing beyond finding untested lines.
