@@ -1,0 +1,30 @@
+{
+  "about": "Manual review of all 62 patches that pass the visible tests and fail a hidden test. Done before any PatchProof run. Unlisted patches are confirmed wrong.",
+  "disputed": {
+    "6-58c3ca43": "Differs only for empty input, which the task does not define.",
+    "22-7e8683c7": "Treats True and False as integers, as Python itself does.",
+    "22-8419fe76": "Treats True and False as integers, as Python itself does.",
+    "22-cf5dd51c": "Treats True and False as integers, as Python itself does.",
+    "22-f40d9490": "Treats True and False as integers, as Python itself does.",
+    "43-1f3b6720": "Differs only for repeated zeros. 'Distinct elements' can be read either way.",
+    "43-261dad22": "Fails only when given a string instead of a list.",
+    "43-69a32e12": "Fails only when given a string instead of a list.",
+    "48-1fd79e07": "Ignores spaces and punctuation, which is a common meaning of palindrome.",
+    "48-88402416": "Ignores spaces and punctuation, which is a common meaning of palindrome.",
+    "64-d43ce835": "Fails only for empty input. The task says the input is a word.",
+    "95-b0469666": "Whether the text '1' counts as lower case is not defined.",
+    "114-37ed09d0": "Fails only when given True and False instead of integers.",
+    "114-6662787f": "Fails only when given True and False instead of integers.",
+    "114-ce281bb0": "Fails only when given True and False instead of integers.",
+    "124-78ff2019": "Fails only for a date followed by a line break.",
+    "134-ef8cc084": "Fails only for line breaks, which the task does not define.",
+    "141-da514a3b": "The patch follows the task (a-z only). The reference solution accepts an accented letter.",
+    "147-0270e4be": "Returns 0 where the reference returns False. A count of 0 is correct.",
+    "147-2729f900": "Returns 0 where the reference returns False. A count of 0 is correct.",
+    "147-e215e32f": "Returns 0 where the reference returns False. A count of 0 is correct.",
+    "151-7889b3bf": "Differs only for 1.0, which can be read as an integer.",
+    "154-478b4977": "Differs only for an empty second word.",
+    "154-d822381b": "Differs only for an empty second word.",
+    "154-f6795f41": "Differs only for an empty second word."
+  }
+}
