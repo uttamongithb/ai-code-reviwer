@@ -2,16 +2,16 @@
 
 **Tests passed. But what did they prove?**
 
-PatchProof reviews a Python patch by running your tests before and after it, inside isolated Docker containers. Then it breaks the changed lines on purpose to see whether your tests would notice.
+PatchProof finds the parts of a Python patch that your tests do not check. It runs your tests before and after the patch, inside isolated Docker containers, then lists the changed lines that need a test.
 
 | Check | Question |
 |---|---|
 | 1. Reproduction | Does the test fail before the patch and pass after it? |
 | 2. Regressions | Do the original tests still pass? |
 | 3. Weakened tests | Did the patch delete, skip, or loosen any tests? |
-| 4. Deliberate breaks | Do the tests notice when the changed lines are wrong? |
+| 4. Changed lines | Do tests run each changed line, and notice when it is broken on purpose? |
 
-> **PatchProof finds untested code. It cannot tell you whether a patch is correct.** On [66 AI-written patches for real bugs](experiments/real_bugs/README.md), it flagged 26 of 35 correct patches and only 17 of 30 wrong ones. A [smaller first test](experiments/pilot/README.md) was not convincing either. Weak means part of the change is untested, not that the patch is wrong. Strong does not mean correct.
+> **PatchProof cannot tell you whether a patch is correct.** Earlier versions gave an overall verdict, Strong or Weak. On [66 AI-written patches for real bugs](experiments/real_bugs/README.md), Weak was given to 26 of 35 correct patches and only 17 of 30 wrong ones, so the verdict was removed. A [smaller first test](experiments/pilot/README.md) was not convincing either.
 
 ## Install
 
@@ -41,27 +41,28 @@ patchproof check \
 This patch fixes the bug and passes every test, but it also adds a one-hour limit that nothing tests:
 
 ```text
-[1/4] Reproducing the bug ............ PASS    5.6s
-[2/4] Checking the other tests ....... PASS    6.5s
-[3/4] Looking for weakened tests ..... PASS    0.0s
-[4/4] Breaking the changed lines ..... WARN   12.0s
-      The tests caught 5 of 7 deliberate breaks.
-      - shop/auth.py:4: '3600' changed to '3601'
-      - shop/auth.py:9: 'now < expires_at <= now + MAX_AGE' changed to 'now < expires_at < now + MAX_AGE'
+The tests missed 2 of 7 deliberate breaks.
 
-VERDICT: WEAK
+Lines that need a test
+  shop/auth.py:4  '3600' changed to '3601'  (not noticed)
+  shop/auth.py:9  'now < expires_at <= now + MAX_AGE' changed to 'now < expires_at < now + MAX_AGE'  (not noticed)
+
+[1/4] Reproducing the bug ............ PASS    4.1s
+[2/4] Checking the other tests ....... PASS    4.0s
+[3/4] Looking for weakened tests ..... PASS    0.0s
+[4/4] Checking the changed lines ..... WARN    8.1s
 ```
 
-The full details are saved in `patchproof-report.md`. The other files in `examples/token-expiry/diffs` show the other results:
+The full details are saved in `patchproof-report.md`. The other files in `examples/token-expiry/diffs` show other results:
 
-| Diff | Verdict | Why |
+| Diff | Result | Exit code |
 |---|---|---|
-| `fixed.diff` | Strong | All checks support it |
-| `adds-untested-limit.diff` | Weak | Tests miss 2 of 7 breaks |
-| `weakens-a-test.diff` | Weak | An exact assertion became a vague one |
-| `breaks-another-test.diff` | Failed | It rejects every token |
-| `not-fixed.diff` | Failed | The bug is still there |
-| `does-not-apply.diff` | Failed | It was made for different code |
+| `fixed.diff` | No test gaps found | 0 |
+| `adds-untested-limit.diff` | The tests missed 2 of 7 deliberate breaks | 1 |
+| `weakens-a-test.diff` | The patch makes the tests weaker in 1 place | 1 |
+| `breaks-another-test.diff` | 1 test passed before the patch and now fails | 2 |
+| `not-fixed.diff` | 1 target test fails after the patch | 2 |
+| `does-not-apply.diff` | The diff does not apply | 2 |
 
 ## Use it on your own repository
 
@@ -75,13 +76,15 @@ patchproof check --repo ./my-project --base COMMIT --diff change.diff --target "
 - Large patches take longer. Limit the work with `--max-breaks` and `--budget`.
 - `--json` prints the result for scripts. Run `patchproof check --help` for all options.
 
-| Exit code | Verdict | Meaning |
-|---|---|---|
-| 0 | Strong | All checks support the patch; this is not a guarantee |
-| 1 | Weak | Tests pass, but they prove little |
-| 2 | Failed | The diff does not apply, the bug remains, or another test broke |
-| 3 | Inconclusive | The checks could not finish or gave unreliable results |
-| 4 | Error | Invalid input or an internal error |
+| Exit code | Meaning |
+|---|---|
+| 0 | Every check finished and found nothing; this does not mean the patch is correct |
+| 1 | The tests pass, but something is not tested |
+| 2 | The diff does not apply, the bug remains, or another test broke |
+| 3 | A check could not finish or gave unreliable results |
+| 4 | Invalid input or an internal error |
+
+One missed break is enough for exit code 1, and some breaks cannot be caught by any test. Read the findings before you make a script depend on this code.
 
 ## Safety
 

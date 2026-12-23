@@ -11,13 +11,13 @@ from pathlib import Path
 
 from patchproof import __version__, report as output
 from patchproof.container import Engine, Limits, clean_text
-from patchproof.models import EXIT_CODES, EXIT_ERROR, UserError
+from patchproof.models import EXIT_ERROR, UserError
 from patchproof.runner import review
 
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message: str):
-        # argparse uses exit code 2, which here means a Failed verdict.
+        # argparse uses exit code 2, which here means that a test fails.
         self.print_usage(sys.stderr)
         self.exit(EXIT_ERROR, f"Error: {message}\n")
 
@@ -32,13 +32,6 @@ def _positive(kind):
     return convert
 
 
-def _share(text: str) -> float:
-    value = float(text)
-    if not 0 < value <= 1:
-        raise argparse.ArgumentTypeError("use a number above 0 and up to 1")
-    return value
-
-
 def _python_version(text: str) -> str:
     if not re.fullmatch(r"3\.\d+(\.\d+)?", text):
         raise argparse.ArgumentTypeError("use a version such as 3.12")
@@ -46,13 +39,14 @@ def _python_version(text: str) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = _Parser(prog="patchproof", description="Shows how much a passing test run proves about a patch.")
+    parser = _Parser(prog="patchproof", description="Finds the parts of a Python patch that your tests do not check.")
     parser.add_argument("--version", action="version", version=f"patchproof {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser(
-        "check", help="review a diff",
+        "check", help="find test gaps in a diff",
         description="Run the tests before and after a diff, inside isolated containers.",
-        epilog="Exit codes: 0 strong, 1 weak, 2 failed, 3 inconclusive, 4 invalid input or internal error.",
+        epilog="Exit codes: 0 no gaps found, 1 test gaps found, 2 the diff does not apply or a test fails, "
+               "3 a check could not finish, 4 invalid input or internal error.",
     )
     check.add_argument("--repo", type=Path, default=Path("."), help="local Git repository (default: current folder)")
     check.add_argument("--base", default="HEAD", help="commit the diff was made from (default: HEAD)")
@@ -71,8 +65,6 @@ def build_parser() -> argparse.ArgumentParser:
                        help="total time for deliberate breaks (default: 600)")
     check.add_argument("--max-breaks", type=_positive(int), default=50, metavar="N",
                        help="most deliberate breaks to try (default: 50)")
-    check.add_argument("--threshold", type=_share, default=0.8, metavar="SHARE",
-                       help="share of breaks the tests must catch, 0 to 1 (default: 0.8, not calibrated)")
     check.add_argument("--memory", default="1g", help="container memory limit (default: 1g)")
     check.add_argument("--cpus", default="2", help="container CPU limit (default: 2)")
     check.add_argument("--output", type=Path, default=Path("patchproof-report.md"), metavar="PATH",
@@ -102,7 +94,7 @@ def _check(args: argparse.Namespace) -> int:
         diff_name="standard input" if args.diff == "-" else Path(args.diff).name,
         test_command=args.test_command, targets=args.target, engine=engine, repeat=args.repeat,
         python=args.python, install=args.install,
-        threshold=args.threshold, budget=args.budget, max_breaks=args.max_breaks,
+        budget=args.budget, max_breaks=args.max_breaks,
         progress=lambda message: print(f"{message}...", file=sys.stderr, flush=True),
     )
     try:
@@ -115,7 +107,7 @@ def _check(args: argparse.Namespace) -> int:
         color = sys.stdout.isatty() and not args.no_color and not os.environ.get("NO_COLOR")
         sys.stdout.write(output.terminal(
             result, color=color, report_path=str(args.output), verbose=args.verbose))
-    return EXIT_CODES[result.verdict.value]
+    return result.exit_code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -126,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {clean_text(str(error))}", file=sys.stderr)
     except KeyboardInterrupt:
         print("Stopped.", file=sys.stderr)
-    except Exception as error:  # An unexpected crash must not look like a verdict.
+    except Exception as error:  # An unexpected crash must not look like a result.
         if args.verbose:
             print(clean_text(traceback.format_exc()), file=sys.stderr)
         print(f"Internal error: {type(error).__name__}: {clean_text(str(error))}\n"

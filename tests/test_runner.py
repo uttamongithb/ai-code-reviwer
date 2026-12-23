@@ -79,13 +79,13 @@ def run(make_repo, make_diff):
 
 
 def result(report):
-    return report.verdict.value, report.verdict.rule
+    return report.exit_code, [item.kind for item in report.findings]
 
 
 def test_good_patch(run):
     engine = FakeEngine(good_results())
     report = run(engine=engine)
-    assert result(report) == ("STRONG", 9)
+    assert result(report) == (0, [])
     assert [check.status for check in report.checks] == ["PASS"] * 4
     assert engine.selected == [[NEW]]  # Only the test that runs the changed line.
     assert report.breaks[0]["result"] == "caught"
@@ -93,41 +93,55 @@ def test_good_patch(run):
 
 def test_break_that_no_test_notices(run):
     report = run(engine=FakeEngine(good_results(), broken={"outcomes": {NEW: "passed"}, "exit_code": 0}))
-    assert result(report) == ("WEAK", 8)
+    assert result(report) == (1, ["missed_breaks"])
     assert "'2' at app.py:1 becomes '3'" in report.next_step
 
 
 def test_changed_line_that_no_test_runs(run):
     engine = FakeEngine(good_results(), traced={"hits": {}})
     report = run(engine=engine)
-    assert result(report) == ("WEAK", 6)
+    assert result(report) == (1, ["untested_lines"])
     assert engine.selected == []  # Nothing to run: no test could notice.
+    assert report.untested_lines == [{"file": "app.py", "start": 1, "end": 1, "code": "value = 2"}]
+    assert report.next_step == "Add a test that runs app.py:1."
+    plain = output.terminal(report, color=False, report_path=None, verbose=False)
+    assert plain.index("1 changed line is not run by any test.") < plain.index("app.py:1  value = 2")
+    text = output.markdown(report)
+    assert "`app.py:1`\n\n```python\nvalue = 2\n```" in text
+    assert text.index("## Lines that need a test") < text.index("## Checks")
+
+
+def test_no_report_judges_the_patch(run):
+    report = run()
+    for text in (output.terminal(report, color=False, report_path=None, verbose=False), output.markdown(report)):
+        assert output.LIMIT in text
+        assert not any(word in text.lower() for word in ("strong", "weak ", "verdict"))
 
 
 def test_line_that_runs_while_loading_uses_every_test(run):
     engine = FakeEngine(good_results(), traced={"hits": {"app.py:1": [""]}})
-    assert result(run(engine=engine)) == ("STRONG", 9)
+    assert result(run(engine=engine)) == (0, [])
     assert engine.selected == [[OLD, NEW]]
 
 
-@pytest.mark.parametrize("broken, value", [
-    ({"outcomes": {}, "collection_errors": ["tests/test_app.py"], "exit_code": 2}, "STRONG"),
-    ({"timed_out": True, "problem": "timeout", "exit_code": None}, "INCONCLUSIVE"),
-    ({"problem": "crashed", "exit_code": 139}, "INCONCLUSIVE"),
+@pytest.mark.parametrize("broken, code", [
+    ({"outcomes": {}, "collection_errors": ["tests/test_app.py"], "exit_code": 2}, 0),
+    ({"timed_out": True, "problem": "timeout", "exit_code": None}, 3),
+    ({"problem": "crashed", "exit_code": 139}, 3),
 ])
-def test_unusual_break_results(run, broken, value):
-    assert run(engine=FakeEngine(good_results(), broken=broken)).verdict.value == value
+def test_unusual_break_results(run, broken, code):
+    assert run(engine=FakeEngine(good_results(), broken=broken)).exit_code == code
 
 
 @pytest.mark.parametrize("traced", [
     {"trace_problem": "already in use"}, {"problem": "crashed"}, {"outcomes": {OLD: "passed", NEW: "failed"}},
 ])
 def test_unreliable_line_tracking(run, traced):
-    assert result(run(engine=FakeEngine(good_results(), traced=traced))) == ("INCONCLUSIVE", 7)
+    assert result(run(engine=FakeEngine(good_results(), traced=traced))) == (3, ["breaks_unfinished"])
 
 
 def test_no_time_for_breaks(run):
-    assert result(run(budget=1e-9)) == ("INCONCLUSIVE", 7)
+    assert result(run(budget=1e-9)) == (3, ["breaks_unfinished"])
 
 
 def test_renamed_test(run):
@@ -140,42 +154,42 @@ def test_renamed_test(run):
 def test_new_test_file_that_cannot_load_before_counts_as_failing(run):
     results = good_results()
     results["old", "new"] = [{"collection_errors": ["tests/test_app.py"], "exit_code": 2}]
-    assert result(run(results)) == ("STRONG", 9)
+    assert result(run(results)) == (0, [])
 
 
 def test_original_tests_that_cannot_load_after_are_regressions(run):
     results = good_results()
     results["new", "old"] = [{"collection_errors": ["tests/test_app.py"], "exit_code": 2}]
     report = run(results)
-    assert result(report) == ("FAILED", 3)
+    assert result(report) == (2, ["regression"])
     assert report.checks[1].status == "FAIL"
 
 
 def test_nothing_loads_means_a_setup_problem(run):
     broken = [{"collection_errors": ["tests/test_app.py"], "exit_code": 2}]
     report = run({key: broken for key in good_results()})
-    assert result(report) == ("INCONCLUSIVE", 2)
-    assert "--install" in report.verdict.reasons[0]
+    assert result(report) == (3, ["run_problem"])
+    assert "--install" in report.findings[0].text
 
 
 def test_flaky_target(run):
     results = good_results()
     results["new", "new"] = [{"outcomes": {OLD: "passed", NEW: "passed"}},
                              {"outcomes": {OLD: "passed", NEW: "failed"}}]
-    assert result(run(results)) == ("INCONCLUSIVE", 2)
+    assert result(run(results)) == (3, ["unstable_test"])
 
 
 def test_flaky_original_test(run):
     results = good_results()
     results["old", "old"] = [{"outcomes": {OLD: "passed"}}, {"outcomes": {OLD: "failed"}}]
-    assert result(run(results)) == ("INCONCLUSIVE", 2)
+    assert result(run(results)) == (3, ["unstable_test"])
 
 
 def test_timeout(run):
     results = good_results()
     results["new", "new"] = [{"timed_out": True, "problem": "Tests timed out.", "exit_code": None}]
     report = run(results)
-    assert result(report) == ("INCONCLUSIVE", 2)
+    assert result(report) == (3, ["run_problem"])
     assert report.checks[0].status == "ERROR"
     assert report.checks[1].status == "PASS"  # Completed evidence is kept.
 
@@ -183,12 +197,12 @@ def test_timeout(run):
 def test_original_test_that_stops_running(run):
     results = good_results()
     results["new", "old"] = [{"outcomes": {OLD: "skipped"}}]
-    assert result(run(results)) == ("WEAK", 5)
+    assert result(run(results)) == (1, ["lost_test"])
 
 
 def test_missing_target_suggests_one(run):
     report = run(targets=())
-    assert result(report) == ("WEAK", 4)
+    assert result(report) == (1, ["bug_not_shown"])
     assert NEW in report.next_step
 
 
@@ -207,7 +221,7 @@ def test_other_failing_tests_are_mentioned(run):
 
 def test_failed_setup_keeps_the_log(run):
     report = run(engine=FakeEngine(build_error=True))
-    assert result(report) == ("INCONCLUSIVE", 2)
+    assert result(report) == (3, ["run_problem"])
     assert report.runs[0].log == "log"
 
 
@@ -224,7 +238,7 @@ def test_reports_are_valid_and_escape_test_names(run):
     results["new", "new"][0]["log"] = "``` </details> <b>log</b>"
     report = run(results)
     data = json.loads(output.to_json(report))
-    assert data["verdict"]["exit_code"] == 0
+    assert data["exit_code"] == 0 and data["findings"] == []
     assert data["breaks"][0]["line"] == 1
     assert len(data["run"]["diff_sha256"]) == 64
     text = output.markdown(report)
@@ -232,4 +246,4 @@ def test_reports_are_valid_and_escape_test_names(run):
         "``tests/test_app.py::test_old[a\\|b `x` <img src=x>]``" in text
     assert "````text\n``` </details>" in text
     plain = output.terminal(report, color=False, report_path=None, verbose=True)
-    assert "\033" not in plain and "VERDICT: STRONG" in plain
+    assert "\033" not in plain and "No test gaps found." in plain

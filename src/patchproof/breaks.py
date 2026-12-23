@@ -44,6 +44,7 @@ class ChangedFile:
     lines: set[int]
     statements: list[tuple[int, int]]  # Changed statements that can run, as line ranges.
     breaks: list[Break]
+    source: list[str]  # The new file, line by line.
 
 
 def changed_lines(old: str, new: str) -> set[int]:
@@ -241,7 +242,7 @@ def analyze(path: str, old: str, new: str) -> ChangedFile:
         seen.add(result)
         breaks.append(Break(path, node.lineno, _short(data[start:end].decode("utf-8")),
                             "(removed)" if replacement is None else _short(text), source, hint))
-    return ChangedFile(path, lines, statements, breaks)
+    return ChangedFile(path, lines, statements, breaks, new.split("\n"))
 
 
 def analyze_files(before: Path, after: Path, files: list[str], diff: bytes) -> tuple[list[ChangedFile], list[str]]:
@@ -260,6 +261,22 @@ def analyze_files(before: Path, after: Path, files: list[str], diff: bytes) -> t
         except (SyntaxError, ValueError, OSError, RecursionError):
             unreadable.append(file)
     return found, unreadable
+
+
+def line_groups(file: ChangedFile, statements: list[tuple[int, int]]) -> list[dict]:
+    """Join the changed lines of some statements into ranges, with their code."""
+    numbers = sorted({number for start, end in statements for number in range(start, end + 1)} & file.lines)
+    groups: list[dict] = []
+    for number in numbers:
+        text = file.source[number - 1]
+        if not text.strip():
+            continue
+        if groups and groups[-1]["end"] == number - 1:
+            groups[-1]["end"] = number
+            groups[-1]["code"] += "\n" + text
+        else:
+            groups.append({"file": file.path, "start": number, "end": number, "code": text})
+    return groups
 
 
 def choose(files: list[ChangedFile], limit: int) -> list[Break]:

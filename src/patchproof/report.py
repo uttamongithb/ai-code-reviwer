@@ -6,13 +6,16 @@ import json
 import re
 from dataclasses import asdict
 
-from patchproof.models import EXIT_CODES, SCHEMA_VERSION, Report
+from patchproof.breaks import NOT_CAUGHT
+from patchproof.findings import place
+from patchproof.models import SCHEMA_VERSION, Report
 
-COLORS = {
-    "STRONG": "32", "PASS": "32", "WEAK": "33", "WARN": "33", "FAILED": "31", "FAIL": "31",
-    "ERROR": "31", "INCONCLUSIVE": "34", "SKIP": "2",
-}
+COLORS = {"PASS": "32", "WARN": "33", "FAIL": "31", "ERROR": "31", "SKIP": "2"}
+EXIT_STATUS = {0: "PASS", 1: "WARN", 2: "FAIL", 3: "ERROR"}
+CLEAN = "No test gaps found."
+LIMIT = "PatchProof looks for untested code. It cannot tell whether the patch is correct."
 MAX_LINES = 5
+MAX_GAPS = 10
 MAX_ROWS = 50
 
 
@@ -29,6 +32,22 @@ def _first(items: list[str], limit: int) -> list[str]:
     return items if hidden <= 0 else [*items[:limit], f"{hidden} more in the report"]
 
 
+def _headline(report: Report) -> list[str]:
+    return list(dict.fromkeys(item.text for item in report.findings)) or [CLEAN]
+
+
+def _gaps(report: Report) -> list[str]:
+    """One line for each untested place, then each break that the tests missed."""
+    rows = []
+    for item in report.untested_lines:
+        code = item["code"].strip().split("\n")[0]
+        code = code if len(code) <= 50 else code[:47] + "..."
+        rows.append(f"{place(item)}  {code}  (no test runs this)")
+    rows += [f"{row['file']}:{row['line']}  '{row['original']}' changed to '{row['changed']}'  (not noticed)"
+             for row in report.breaks if row["result"] == NOT_CAUGHT]
+    return rows
+
+
 def terminal(report: Report, *, color: bool, report_path: str | None, verbose: bool) -> str:
     lines = [
         "PatchProof",
@@ -37,20 +56,25 @@ def terminal(report: Report, *, color: bool, report_path: str | None, verbose: b
         f"{_count(report.test_files, 'test')})",
         "",
     ]
+    status = EXIT_STATUS[report.exit_code]
+    lines += [_paint(text, status, color) for text in _headline(report)]
+    gaps = _gaps(report)
+    if gaps:
+        lines += ["", "Lines that need a test", *(f"  {item}" for item in _first(gaps, MAX_GAPS))]
+    lines.append("")
     for number, check in enumerate(report.checks, 1):
         title = f"[{number}/{len(report.checks)}] {check.name} "
         time = f"{check.duration:6.1f}s" if check.duration else ""
         lines.append(f"{title:.<38} " + _paint(f"{check.status:<5}", check.status, color) + time)
+        if number == len(report.checks) and check.status == "WARN":
+            continue  # Already shown above.
         if check.status != "PASS":
             lines.append(f"      {check.summary}")
-        if check.status in ("WARN", "FAIL", "ERROR"):
+        if check.status in ("WARN", "FAIL", "ERROR") and not (gaps and number == len(report.checks)):
             lines += [f"      - {item}" for item in _first(check.findings, MAX_LINES)]
-    verdict = report.verdict
-    lines += ["", _paint(f"VERDICT: {verdict.value}", verdict.value, color)]
-    lines += _first(verdict.reasons, MAX_LINES)
     if report.notes:
         lines += ["", "Notes", *(f"  {note}" for note in report.notes)]
-    lines += ["", "Next step", f"  {report.next_step}"]
+    lines += ["", "Next step", f"  {report.next_step}", "", LIMIT]
     if verbose:
         for run in report.runs:
             lines += ["", f"--- {run.label} ---", run.log.rstrip()]
@@ -73,7 +97,9 @@ def to_dict(report: Report) -> dict:
                  "timed_out": run.timed_out, "problem": run.problem} for run in report.runs
             ],
         },
-        "verdict": {**asdict(report.verdict), "exit_code": EXIT_CODES[report.verdict.value]},
+        "exit_code": report.exit_code,
+        "findings": [asdict(item) for item in report.findings],
+        "untested_lines": report.untested_lines,
         "checks": [{**asdict(check), "duration": round(check.duration, 2)} for check in report.checks],
         "tests": report.tests,
         "test_changes": report.test_changes,
@@ -102,11 +128,28 @@ def _block(text: str, language: str = "text") -> str:
 
 
 def markdown(report: Report) -> str:
-    verdict = report.verdict
-    # Reasons, findings, and notes can contain test names, so they are shown as code.
-    out = [f"# PatchProof: {verdict.value}", "",
-           *(f"- {_code(item)}" for item in _first(verdict.reasons, MAX_ROWS)),
-           "", "## Checks", "", "| Check | Status | Result | Time |", "|---|---|---|---|"]
+    # Findings, and notes can contain test names, so they are shown as code.
+    out = ["# PatchProof report", "", *(f"- {_code(text)}" for text in _headline(report)), "", LIMIT]
+    missed = [row for row in report.breaks if row["result"] == NOT_CAUGHT]
+    if report.untested_lines or missed:
+        out += ["", "## Lines that need a test"]
+    if report.untested_lines:
+        out += ["", "No test runs these changed lines:"]
+        for item in report.untested_lines[:MAX_ROWS]:
+            out += ["", f"{_code(place(item))}", "", _block(item["code"], "python")]
+        if len(report.untested_lines) > MAX_ROWS:
+            out += ["", f"{len(report.untested_lines) - MAX_ROWS} more places are not shown."]
+    if missed:
+        out += ["", "Tests run these lines, but did not notice when PatchProof broke them:", "",
+                "| Place | Original | Changed to |", "|---|---|---|"]
+        out += [f"| {_code(row['file'] + ':' + str(row['line']))} | {_code(row['original'])} | "
+                f"{_code(row['changed'])} |" for row in missed[:MAX_ROWS]]
+        if len(missed) > MAX_ROWS:
+            out += ["", f"{len(missed) - MAX_ROWS} more are not shown."]
+        out += ["", "Some breaks do not change behavior, so no test can catch them. "
+                    "Read each one before you add a test."]
+    out += ["", "## Next step", "", _code(report.next_step)]
+    out += ["", "## Checks", "", "| Check | Status | Result | Time |", "|---|---|---|---|"]
     out += [
         f"| {check.name} | {check.status} | {_code(check.summary)} | "
         f"{f'{check.duration:.1f}s' if check.duration else '-'} |" for check in report.checks
@@ -116,16 +159,14 @@ def markdown(report: Report) -> str:
             out += ["", f"### {check.name}", "",
                     *(f"- {_code(item)}" for item in _first(check.findings, MAX_ROWS))]
     if report.breaks:
-        rows = sorted(report.breaks, key=lambda row: row["result"] != "not caught")
+        rows = sorted(report.breaks, key=lambda row: row["result"] != NOT_CAUGHT)
         out += ["", "## Deliberate breaks", "",
-                "PatchProof made small changes to the patched lines to see if any test would notice.", "",
+                "PatchProof made small changes to the changed lines that tests run, to see if any test would notice.", "",
                 "| Place | Original | Changed to | Result |", "|---|---|---|---|"]
         out += [f"| {_code(row['file'] + ':' + str(row['line']))} | {_code(row['original'])} | "
                 f"{_code(row['changed'])} | {row['result']} |" for row in rows[:MAX_ROWS]]
         if len(rows) > MAX_ROWS:
             out += ["", f"{len(rows) - MAX_ROWS} more breaks are not shown."]
-        out += ["", "Some breaks do not change behavior, so no test can catch them. "
-                "Read the missed ones before you judge the tests."]
     if report.tests:
         # Changed results first, then the rest.
         rows = sorted(report.tests, key=lambda row: row["before"] == row["after"])
@@ -133,7 +174,7 @@ def markdown(report: Report) -> str:
         out += [f"| {_code(row['name'])} | {row['before']} | {row['after']} |" for row in rows[:MAX_ROWS]]
         if len(rows) > MAX_ROWS:
             out += ["", f"{len(rows) - MAX_ROWS} more tests are not shown."]
-    out += ["", "## Next step", "", _code(report.next_step), "", "## What was not checked", ""]
+    out += ["", "## What was not checked", ""]
     out += [f"- {item['name']}: {item['reason']}" for item in report.not_checked]
     out += ["- Whether the patch is correct in cases the tests do not cover."]
     if report.notes:
@@ -146,7 +187,6 @@ def markdown(report: Report) -> str:
         f"- Test command: {_code(settings['test_command'])}",
         *(f"- Target: {_code(target)}" for target in settings["targets"]),
         f"- Runs of each version: {settings['repeat']}",
-        f"- Breaks that must be caught: {settings['threshold']:.0%} (uncalibrated)",
         f"- Environment: PatchProof {environment['patchproof']}, "
         f"{environment.get('python', 'Python ' + settings['python'])}",
         f"- Started: {report.started_at}",

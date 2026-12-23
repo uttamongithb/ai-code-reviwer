@@ -4,6 +4,8 @@
 
 **Answer so far: not reliably.** On the test split it flagged 5 of 15 wrong patches and 9 of 73 correct ones. That difference could be luck.
 
+> These results come from PatchProof 0.2.0, which gave each patch a verdict. Because of them, version 0.3 has no verdict. To rerun the experiment, first check out commit `d0f4df7`. `evaluate.py report` works in any version.
+
 ## Result
 
 The threshold was chosen on the calibration split and committed before the test split was run.

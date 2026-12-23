@@ -1,32 +1,42 @@
 # PatchProof — End Goal and Success Metrics
 
-**Document version:** 0.2  
-**Status:** Phases 1 and 2 built (all four checks); two [accuracy](../experiments/pilot/README.md) [experiments](../experiments/real_bugs/README.md) done; the verdict does not predict correctness  
+**Document version:** 0.3  
+**Status:** Four checks built; reports test gaps, not a verdict, after two [accuracy](../experiments/pilot/README.md) [experiments](../experiments/real_bugs/README.md)  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [Design System](03_Design_System.md) · [PRD](04_PRD.md)
 
 ## 1. Product end goal
 
 Given a **Python repository, a diff, and a test command**, PatchProof should give a reviewer:
 
-- One evidence verdict: **Strong**, **Weak**, **Failed**, or **Inconclusive**.
-- The specific checks and lines behind that verdict.
-- The commands, results, and durations needed to reproduce it.
+- The changed lines that no test runs, and the deliberate breaks that no test noticed.
+- A separate finding from each check, without an overall verdict.
+- The commands, results, and durations needed to reproduce the findings.
 - A clear statement of what was not checked.
-- Published error rates showing how far the verdict can be relied on.
 
-**The end goal is not automatic approval. It is a verdict whose reliability has been measured.**
+**The end goal is not automatic approval. It is a short list of lines that need a test.**
 
 ## 2. MVP deliverables
 
 1. A public source repository with setup instructions that work on a clean machine.
 2. A command-line tool that runs the four checks in an isolated container.
 3. Markdown and JSON reports.
-4. At least one complete, reproducible example for each verdict.
+4. At least one complete, reproducible example for each exit code from 0 to 3.
 5. A versioned dataset of labeled patches with sources and licenses.
 6. An experiment report with results, failures, and limitations.
 7. Feedback from developers who tried the tool, and at least one change made because of it.
 
 ## 3. Main measure
+
+Two things matter for a test-gap finder. Neither has been measured yet.
+
+| Measure | Definition |
+|---|---|
+| **Real gaps** | Reported lines that a person confirms are untested ÷ all reported lines checked |
+| **Useful gaps** | Reported gaps that a developer would add a test for ÷ all reported gaps shown to them |
+
+### Completed experiment: does the old verdict find wrong patches?
+
+The measures below, and sections 4 and 5, describe how the experiments were judged. They used PatchProof 0.2.0, which still had verdicts.
 
 A patch counts as **flagged** when it passes the visible tests but receives a **Weak** verdict.
 
@@ -39,9 +49,9 @@ Always report the two together. Flagging every patch would give perfect detectio
 
 Report **Inconclusive** patches separately as a share of all patches, so they cannot hide poor results.
 
-**Baseline:** trusting every patch that passes its visible tests detects no incorrect patches and raises no false alarms. PatchProof must show what it adds and what that costs in false alarms.
+**Baseline:** trusting every patch that passes its visible tests detects no incorrect patches and raises no false alarms. PatchProof had to show what it added and what that cost in false alarms. It did not beat this baseline on real bugs.
 
-## 4. Supporting measures
+## 4. Supporting measures for the experiment
 
 - **Results by check:** detection and false-alarm rates for each check on its own.
 - **Results without each check:** the change in both rates when one check is removed.
@@ -71,14 +81,14 @@ Every percentage needs its numerator and denominator. Small samples also need a 
 ### Usability
 
 - A developer can install the tool and get a first report using only the README.
-- A developer can explain why a patch was rated Weak after reading the report.
+- A developer can explain which line needs a test, and why, after reading the report.
 
 ## 6. Definition of done
 
 - [ ] A clean setup works using only the public README.
 - [ ] All four checks run on a real repository.
-- [ ] Each verdict has a reproducible example.
-- [ ] Every verdict follows the documented rules and lists its reasons.
+- [ ] Each exit code from 0 to 3 has a reproducible example.
+- [ ] Every finding follows the documented rules and points to its evidence.
 - [ ] Reports include commands, exit codes, durations, and checks that did not run.
 - [ ] The dataset, labels, and sources are published where licenses allow.
 - [ ] The experiment can be rerun from documented commands.
@@ -93,9 +103,11 @@ Do not optimize for:
 - Lines of code or number of features.
 - A single accuracy number without its dataset and denominator.
 - A high detection rate that ignores false alarms.
-- Moving difficult cases to Inconclusive to improve the score.
 - The number of deliberate breaks generated.
+- The number of gaps reported.
 
 ## 8. Decision rule when results are weak
 
 If a check does not help identify incorrect patches, remove it from the verdict and publish the finding. If the combined verdict does not beat the baseline, report that plainly and present PatchProof as an evidence report without a reliability claim.
+
+**Applied:** the verdict did not beat the baseline on real bugs, so it was removed in version 0.3. The four checks stay as separate findings.

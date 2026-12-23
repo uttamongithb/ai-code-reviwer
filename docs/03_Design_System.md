@@ -1,75 +1,73 @@
 # PatchProof — Design System
 
-**Document version:** 0.2  
-**Status:** Phases 1 and 2 built (all four checks); two [accuracy](../experiments/pilot/README.md) [experiments](../experiments/real_bugs/README.md) done; the verdict does not predict correctness  
+**Document version:** 0.3  
+**Status:** Four checks built; reports test gaps, not a verdict, after two [accuracy](../experiments/pilot/README.md) [experiments](../experiments/real_bugs/README.md)  
 **Related documents:** [Project Idea](01_Project_Idea.md) · [End Goal](02_End_Goal_and_Success_Metrics.md) · [PRD](04_PRD.md)
 
 ## 1. Design purpose
 
-PatchProof has two interfaces in the MVP: **terminal output** and a **Markdown report**. Both should let a reviewer understand the verdict, the reason for it, and the next step without reading raw logs.
+PatchProof has two interfaces in the MVP: **terminal output** and a **Markdown report**. Both should let a reviewer see which lines need a test, why, and what to do next, without reading raw logs.
 
 ### Principles
 
-1. **Verdict first, evidence next.** Put the result at the top and the detail below it.
-2. **Every verdict has a reason.** Never show a label on its own.
+1. **Findings first, evidence next.** Put the lines that need a test at the top and the detail below.
+2. **Facts, not grades.** Say what was found. Never give the patch a label or a score.
 3. **Point to the line.** Show the file, line, and change that went unnoticed.
 4. **Quiet by default.** Show logs on request or on failure.
-5. **Honest language.** Strong evidence is not the same as correct code.
+5. **Honest language.** Every report says that PatchProof cannot tell whether the patch is correct.
 6. **Never rely on color alone.** Every status includes text.
 
 ## 2. Status language
 
-### Verdicts
+### Findings
 
-| Verdict | Terminal color | Meaning shown to the user |
+Show each finding as one plain sentence with a number. The color follows the exit code.
+
+| Exit code | Terminal color | Example |
 |---|---|---|
-| **STRONG** | Green | All checks support this patch. This is not a guarantee of correctness. |
-| **WEAK** | Yellow | Tests pass, but they prove little. |
-| **FAILED** | Red | The patch does not apply, does not fix the bug, or breaks another test. |
-| **INCONCLUSIVE** | Blue | The checks could not run reliably. |
+| 0 | Green | No test gaps found. |
+| 1 | Yellow | 3 changed lines are not run by any test. |
+| 2 | Red | 1 target test fails after the patch. |
+| 3 | Red | Tests timed out after 300 seconds. |
 
 ### Checks
 
 | Status | Meaning |
 |---|---|
-| `PASS` | The check supports the patch. |
-| `WARN` | The check found weak evidence. |
+| `PASS` | The check found nothing. |
+| `WARN` | The check found something that is not tested. |
 | `FAIL` | The check found a broken result. |
 | `SKIP` | The check did not run; the reason is shown. |
 | `ERROR` | The check could not finish; the reason is shown. |
 
-Do not use labels such as "100% safe", "fully verified", or "ready to merge".
+Do not use labels such as "strong", "weak", "100% safe", "fully verified", or "ready to merge".
 
 ## 3. Terminal output
 
 The values in these examples are illustrative.
 
-### While running
-
 ```text
 PatchProof
-Repository  ./shop-api at 4f2a91c
+Repository  shop-api at 4f2a91c
 Diff        fix-token.diff (1 source file, 1 test file)
 
-[1/4] Reproducing the bug ........... PASS   2.1s
-[2/4] Checking the other tests ...... PASS   8.4s
-[3/4] Looking for weakened tests .... PASS   0.2s
-[4/4] Breaking the changed lines .... WARN  21.7s
-```
+1 changed line is not run by any test.
+The tests missed 2 of 9 deliberate breaks.
 
-### Result
+Lines that need a test
+  auth.py:51  return refresh(token)  (no test runs this)
+  auth.py:42  'now >= expires_at' changed to 'now > expires_at'  (not noticed)
+  auth.py:47  '3600' changed to '3601'  (not noticed)
 
-```text
-VERDICT: WEAK
-The tests caught 3 of 8 deliberate breaks.
-
-Not caught
-  auth.py:42   ">=" changed to ">"
-  auth.py:47   "return False" changed to "return True"
-  3 more in the report
+[1/4] Reproducing the bug ............ PASS    2.1s
+[2/4] Checking the other tests ....... PASS    8.4s
+[3/4] Looking for weakened tests ..... PASS    0.2s
+[4/4] Checking the changed lines ..... WARN   21.7s
 
 Next step
-  Add a test for a token that expires at exactly the current time.
+  Add a test that runs auth.py:51.
+
+PatchProof looks for untested code. It cannot tell whether the patch is correct.
 
 Report: patchproof-report.md
 ```
@@ -87,12 +85,12 @@ Report: patchproof-report.md
 
 Use this order:
 
-1. **Verdict** and a one-sentence reason.
-2. **Check summary** table: check, status, result, and duration.
-3. **What the tests missed:** file, line, original code, and deliberate break.
-4. **Test changes:** tests removed, skipped, or weakened.
-5. **Suggested next step.**
-6. **What was not checked** and known limitations.
+1. **Findings**, one sentence each, and the limit of what they mean.
+2. **Lines that need a test:** untested code, then each deliberate break that no test noticed.
+3. **Suggested next step.**
+4. **Checks** table: check, status, result, and duration, followed by the findings of each check.
+5. **Deliberate breaks** and **test results** in full.
+6. **What was not checked** and notes.
 7. **Reproduce this run:** commit, diff hash, commands, tool versions, and settings.
 8. **Logs** in collapsed sections.
 
@@ -114,7 +112,7 @@ Error messages must not show secrets. Stack traces appear only with `--verbose`.
 
 | Avoid | Prefer |
 |---|---|
-| "The patch is correct." | "All checks support this patch." |
+| "The patch is correct." | "No test gaps found." |
 | "The AI made a mistake." | "This patch still fails the target test." |
 | "Mutant survived." | "The tests did not notice this change." |
 | "Bad tests." | "These tests do not check line 42." |
@@ -131,11 +129,11 @@ Use plain language in the main result. Technical terms such as "mutation testing
 
 ## 8. Design acceptance checklist
 
-- [ ] The verdict and main reason are visible without scrolling the terminal.
+- [ ] The findings and the first line that needs a test are visible without scrolling the terminal.
 - [ ] Every status includes text.
 - [ ] Output is clear with color disabled.
 - [ ] `--json` output contains no extra text.
-- [ ] Every Weak verdict points to a specific reason.
+- [ ] Every finding points to a specific line or test.
 - [ ] Skipped and failed checks explain why.
 - [ ] Reports display correctly on GitHub.
-- [ ] No output claims that a patch is guaranteed to be correct.
+- [ ] No output claims that a patch is correct or incorrect.

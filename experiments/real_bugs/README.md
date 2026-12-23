@@ -4,6 +4,8 @@
 
 **Answer: no.** It flagged correct patches more often than wrong ones.
 
+> These results come from PatchProof 0.2.0, which gave each patch a verdict. Because of them, version 0.3 has no verdict. To rerun the experiment, first check out commit `d0f4df7`. `evaluate.py report` works in any version.
+
 ## Result
 
 66 AI-written patches for 10 bugs in sympy, pytest, pylint, and seaborn. The plan and labels were [committed before the run](PLAN.md), and nothing was tuned.

@@ -1,4 +1,4 @@
-"""Turn raw test runs into evidence. Nothing here runs code or decides a verdict."""
+"""Turn raw test runs into evidence. Nothing here runs code."""
 
 from __future__ import annotations
 

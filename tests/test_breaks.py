@@ -2,7 +2,7 @@ import ast
 
 import pytest
 
-from patchproof.breaks import analyze, analyze_files, changed_lines, choose, renames
+from patchproof.breaks import analyze, analyze_files, changed_lines, choose, line_groups, renames
 
 
 def made(new, old=""):
@@ -75,3 +75,11 @@ def test_renamed_file_only_counts_real_changes(tmp_path):
     assert renames(diff) == {"b.py": "a.py"}
     files, _ = analyze_files(tmp_path / "old", tmp_path / "new", ["b.py", "gone.py", "x.txt"], diff)
     assert [file.lines for file in files] == [{2}]
+
+
+def test_untested_lines_are_joined_into_ranges():
+    new = "a = 1\nb = f(\n    2,\n)\n\nc = 3\nd = 4\n"
+    file = analyze("a.py", "a = 1\nd = 4\n", new)
+    groups = line_groups(file, [(2, 4), (6, 6), (7, 7)])
+    assert [(item["start"], item["end"]) for item in groups] == [(2, 4), (6, 6)]  # Line 7 did not change.
+    assert groups[0]["code"] == "b = f(\n    2,\n)"

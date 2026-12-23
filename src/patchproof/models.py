@@ -1,17 +1,15 @@
-"""Data shared by the checks, the verdict rules, and the reports."""
+"""Data shared by the checks, the findings, and the reports."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-SCHEMA_VERSION = "0.2"
+SCHEMA_VERSION = "0.3"
 
-STRONG = "STRONG"
-WEAK = "WEAK"
-FAILED = "FAILED"
-INCONCLUSIVE = "INCONCLUSIVE"
-
-EXIT_CODES = {STRONG: 0, WEAK: 1, FAILED: 2, INCONCLUSIVE: 3}
+EXIT_CLEAN = 0  # Every check finished and found nothing.
+EXIT_GAPS = 1  # The tests pass, but something is not tested.
+EXIT_BROKEN = 2  # The diff does not apply, or a test fails.
+EXIT_UNFINISHED = 3  # A check could not finish or gave unreliable results.
 EXIT_ERROR = 4
 
 
@@ -68,7 +66,7 @@ class TargetResult:
 
 @dataclass
 class Evidence:
-    """Everything the verdict rules are allowed to look at."""
+    """Everything the findings are based on."""
 
     diff_error: str | None = None
     run_problems: list[str] = field(default_factory=list)
@@ -77,18 +75,17 @@ class Evidence:
     regressions: dict[str, tuple[str, str]] = field(default_factory=dict)
     lost_tests: dict[str, tuple[str, str]] = field(default_factory=dict)
     weakened: list[str] = field(default_factory=list)
-    not_run_lines: list[str] = field(default_factory=list)  # Changed code that no test ran.
+    untested_lines: list[dict] = field(default_factory=list)  # Changed code that no test ran.
     breaks_problem: str | None = None  # Why Check 4 has no usable result.
     breaks_caught: int = 0
-    breaks_not_caught: int = 0
-    threshold: float = 0.8
+    missed_breaks: list[str] = field(default_factory=list)
 
 
 @dataclass
-class Verdict:
-    value: str
-    rule: int
-    reasons: list[str]
+class Finding:
+    kind: str
+    text: str
+    details: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -108,7 +105,9 @@ class Report:
     not_checked: list[dict] = field(default_factory=list)
     test_changes: list[dict] = field(default_factory=list)
     breaks: list[dict] = field(default_factory=list)
-    verdict: Verdict | None = None
+    untested_lines: list[dict] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list)
+    exit_code: int = EXIT_ERROR
     next_step: str = ""
     started_at: str = ""
     duration: float = 0.0

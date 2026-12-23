@@ -21,6 +21,10 @@ pytestmark = [pytest.mark.container,
 AT_EXPIRY = "tests/test_auth.py::test_token_is_invalid_at_expiry"
 
 
+def kinds_in(data):
+    return [item["kind"] for item in data["findings"]]
+
+
 @pytest.fixture
 def check(tmp_path, capsys):
     def check(repo, diff, *args):
@@ -31,19 +35,19 @@ def check(tmp_path, capsys):
     return check
 
 
-@pytest.mark.parametrize("name, target, code, rule", [
-    ("fixed", AT_EXPIRY, 0, 9),
-    ("weakens-a-test", AT_EXPIRY, 1, 5),
-    ("adds-untested-limit", AT_EXPIRY, 1, 8),
-    ("not-fixed", AT_EXPIRY, 2, 3),
-    ("breaks-another-test", AT_EXPIRY, 2, 3),
-    ("no-new-test", "tests/test_auth.py::test_token_is_invalid_after_expiry", 1, 4),
-    ("does-not-apply", AT_EXPIRY, 2, 1),
+@pytest.mark.parametrize("name, target, code, kinds", [
+    ("fixed", AT_EXPIRY, 0, []),
+    ("weakens-a-test", AT_EXPIRY, 1, ["weakened_test"]),
+    ("adds-untested-limit", AT_EXPIRY, 1, ["missed_breaks"]),
+    ("not-fixed", AT_EXPIRY, 2, ["target_fails"]),
+    ("breaks-another-test", AT_EXPIRY, 2, ["regression"]),
+    ("no-new-test", "tests/test_auth.py::test_token_is_invalid_after_expiry", 1, ["missed_breaks", "bug_not_shown"]),
+    ("does-not-apply", AT_EXPIRY, 2, ["diff_does_not_apply"]),
 ])
-def test_token_expiry_example(check, token_repo, name, target, code, rule):
+def test_token_expiry_example(check, token_repo, name, target, code, kinds):
     head = git(token_repo, "rev-parse", "HEAD")
     actual, data = check(token_repo, EXAMPLE / f"diffs/{name}.diff", "--target", target, "--repeat", "1")
-    assert (actual, data["verdict"]["rule"]) == (code, rule), data
+    assert (actual, kinds_in(data)) == (code, kinds), data
     assert git(token_repo, "status", "--porcelain") == ""
     assert git(token_repo, "rev-parse", "HEAD") == head
 
@@ -99,7 +103,7 @@ def test_endless_test_is_stopped(check, make_repo, make_diff, tmp_path):
     diff.write_bytes(make_diff(repo, {"app.py": "x = 2\n"}))
     code, data = check(repo, diff, "--repeat", "1", "--timeout", "15",
                        "--test-command", "python -m pytest")
-    assert (code, data["verdict"]["rule"]) == (3, 2)
+    assert code == 3 and "run_problem" in kinds_in(data)
     assert any(step["timed_out"] for step in data["run"]["steps"])
     names = subprocess.run([DOCKER, "ps", "-a", "--format", "{{.Names}}"], capture_output=True, text=True).stdout
     assert "patchproof-run-" not in names
@@ -138,6 +142,6 @@ def test_changed_line_that_no_test_runs(check, make_repo, make_diff, tmp_path, p
     _, data = check(repo, diff, "--repeat", "1", "--python", python, "--target", "tests/test_app.py::test_g",
                     "--install", f"pip install {extra}" if extra else "",
                     "--test-command", f"python -m pytest {options}")
-    missed = [item for item in data["breaks"] if item["tests_run"] == 0]
-    assert missed and {item["line"] for item in missed} == {3}, data
+    assert data["untested_lines"] == [{"file": "app.py", "start": 3, "end": 3, "code": "        return 5"}], data
+    assert all(item["tests_run"] for item in data["breaks"])
     assert any(item["result"] == "caught" for item in data["breaks"])

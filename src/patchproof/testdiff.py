@@ -30,7 +30,7 @@ class TestChange:
     file: str
     line: int
     description: str
-    weakens: bool = True  # False: worth showing, but does not affect the verdict.
+    weakens: bool = True  # False: worth showing, but is not a finding.
 
 
 @dataclass
