@@ -15,7 +15,7 @@ PatchProof finds the parts of a Python patch that your tests do not check. It ru
 
 ## Install
 
-You need Python 3.10 or newer, Git, and Docker, on Linux or macOS.
+You need Python 3.10 or newer, Git, and Docker. PatchProof is tested on Linux. macOS should work but has not been tested.
 
 ```sh
 git clone https://github.com/uttamongithb/ai-code-reviwer.git
@@ -63,6 +63,7 @@ The full details are saved in `patchproof-report.md`. The other files in `exampl
 | `breaks-another-test.diff` | 1 test passed before the patch and now fails | 2 |
 | `not-fixed.diff` | 1 target test fails after the patch | 2 |
 | `does-not-apply.diff` | The diff does not apply | 2 |
+| `fixed.diff` with `--timeout 0.1` | Tests timed out | 3 |
 
 ## Use it on your own repository
 
@@ -96,7 +97,7 @@ One missed break is enough for exit code 1, and some breaks cannot be caught by 
 
 ## Known limits
 
-- Only `pytest` is supported, and Windows is untested.
+- Only `pytest` is supported. macOS and Windows are untested.
 - Tests that need the network, Git history, submodules, or an outside service such as a database will not work.
 - Files count as tests if they are in a `test` or `tests` folder, or are named `test_*.py`, `*_test.py`, or `conftest.py`.
 - Some deliberate breaks do not change behavior, so no test can catch them. Read the missed ones in the report.
@@ -112,3 +113,7 @@ pytest -m "not container"    # fast tests only
 ```
 
 The design and plan are in [docs](docs/README.md).
+
+## License
+
+[MIT](LICENSE)

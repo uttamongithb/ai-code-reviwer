@@ -6,13 +6,13 @@ import hashlib
 import shutil
 import tempfile
 import time
-from dataclasses import asdict
+from dataclasses import asdict, fields, is_dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
 from patchproof import __version__, breaks, checks, testdiff, workspace
-from patchproof.container import Engine, SetupError, pytest_command, stop_at_first_failure
+from patchproof.container import Engine, SetupError, clean_text, pytest_command, stop_at_first_failure
 from patchproof.findings import exit_code, find, place
 from patchproof.models import EXIT_BROKEN, EXIT_UNFINISHED, Check, Evidence, Report, TestRun, UserError
 
@@ -66,7 +66,21 @@ def review(
     report.exit_code = exit_code(report.findings)
     report.next_step = _next_step(report, evidence)
     report.duration = time.monotonic() - started
-    return report
+    return _clean(report)
+
+
+def _clean(value):
+    """Remove control codes and likely secrets from everything that a report can show."""
+    if isinstance(value, str):
+        return clean_text(value)
+    if isinstance(value, list):
+        return [_clean(item) for item in value]
+    if isinstance(value, dict):
+        return {_clean(key): _clean(item) for key, item in value.items()}
+    if is_dataclass(value):
+        for item in fields(value):
+            setattr(value, item.name, _clean(getattr(value, item.name)))
+    return value
 
 
 def _collect(report, evidence, scratch, root, commit, diff_data, command, targets,
@@ -120,6 +134,7 @@ def _collect(report, evidence, scratch, root, commit, diff_data, command, target
         report.checks.append(_test_change_check(report, evidence, base, patched, diff, None, None))
         report.checks.append(Check(BREAKS, "SKIP", "The tests could not run."))
         return
+    report.environment["image"] = f"python:{python}-slim"
     report.environment["python"] = engine.python_version(new_image)
     report.environment["packages"] = engine.packages(new_image)
 
@@ -299,6 +314,13 @@ def _break_check(report, evidence, engine, image, base, patched, scratch, comman
     # A slow break is usually an endless loop, so do not wait for the full time limit.
     limit = min(engine.limits.timeout, max(10.0, traced.duration * 3))
     unfinished = 0
+    reliable: dict[tuple[str, ...], bool] = {}  # Whether some tests also pass without the others.
+
+    def attempt(select: list[str], item: breaks.Break | None = None) -> str:
+        run = engine.run_tests(image, patched, scratch / "run", quick, "", select=select,
+                               replace={item.file: item.source} if item else None, timeout=limit)
+        return _break_result(run, select)
+
     for number, item in enumerate(chosen, 1):
         if number % 10 == 0:
             progress(f"{BREAKS} ({number} of {len(chosen)})")
@@ -306,9 +328,15 @@ def _break_check(report, evidence, engine, image, base, patched, scratch, comman
             unfinished += 1
             continue
         select = selected[id(item)]
-        run = engine.run_tests(image, patched, scratch / "run", quick, "", select=select,
-                               replace={item.file: item.source}, timeout=limit)
-        item.result = _break_result(run, select)
+        item.result = attempt(select, item)
+        if item.result == breaks.CAUGHT and len(select) < len(passing):
+            # A test that needs the other tests to run first would fail here even without the break.
+            group = tuple(select)
+            if group not in reliable:
+                reliable[group] = attempt(select) == breaks.NOT_CAUGHT
+            if not reliable[group]:
+                select = passing
+                item.result = attempt(select, item)
         report.breaks.append({
             "file": item.file, "line": item.line, "original": item.original, "changed": item.changed,
             "result": item.result, "tests_run": len(select), "hint": item.hint,

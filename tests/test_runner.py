@@ -24,6 +24,7 @@ class FakeEngine:
         self.traced = {"hits": {"app.py:1": [NEW]}} if traced is None else traced
         self.broken = broken or {"outcomes": {NEW: "failed"}}
         self.selected = []
+        self.alone = {"exit_code": 0, "outcomes": {NEW: "passed"}}  # The selected tests, without a break.
 
     def check(self):
         pass
@@ -42,6 +43,8 @@ class FakeEngine:
 
     def run_tests(self, image, tree, scratch, command, label, *, trace=None, select=None,
                   replace=None, timeout=None):
+        if select and not replace:
+            return TestRun(label, **self.alone)
         if replace:
             self.selected.append(select)
             return TestRun(label, **{"exit_code": 1, **self.broken})
@@ -247,3 +250,33 @@ def test_reports_are_valid_and_escape_test_names(run):
     assert "````text\n``` </details>" in text
     plain = output.terminal(report, color=False, report_path=None, verbose=True)
     assert "\033" not in plain and "No test gaps found." in plain
+
+
+def test_a_test_that_fails_alone_does_not_count_as_catching_a_break(run):
+    engine = FakeEngine(good_results())
+    engine.alone = {"exit_code": 1, "outcomes": {NEW: "failed"}}
+    run(engine=engine)
+    assert engine.selected == [[NEW], [OLD, NEW]]  # Tried again with every test.
+
+
+def test_diff_that_changes_only_tests(run):
+    report = run(changes={"tests/test_app.py": CHANGES["tests/test_app.py"]}, targets=())
+    assert "The diff changes only test files." in report.notes
+    assert report.checks[3].status == "SKIP" and report.exit_code == 1
+
+
+def test_diff_without_python_code(run):
+    report = run(changes={"README.md": "text\n"}, targets=())
+    assert "README.md" in " ".join(report.notes)
+    assert report.untested_lines == [] and report.breaks == []
+    assert "The patch has no changed Python code to break." in [item.text for item in report.findings]
+
+
+def test_reports_hide_secrets_and_control_codes_in_code(run):
+    secret = "ghp_" + "a" * 36
+    changes = {**CHANGES, "app.py": f"value = 2\nkey = '{secret}'\nx = 1  # \x1b[31mred\n"}
+    report = run(changes=changes, engine=FakeEngine(good_results(), traced={"hits": {}}))
+    shown = output.terminal(report, color=False, report_path=None, verbose=True) + output.markdown(report) \
+        + output.to_json(report)
+    assert "[redacted]" in shown
+    assert secret not in shown and "\x1b" not in shown and "\\u001b" not in shown

@@ -240,7 +240,7 @@ These requirements applied to the two completed experiments, which used the verd
 - **Reliability:** a failed step produces a clear status and preserves completed evidence.
 - **Repeatability:** the same inputs, image, and settings should produce the same findings.
 - **Performance:** Check 4 stays within its configured time budget. Measure run times before setting targets.
-- **Compatibility:** support Linux and macOS first; document Windows support after testing it.
+- **Compatibility:** support Linux first; document macOS and Windows support after testing them.
 - **Maintainability:** typed code, separate check modules, and automated tests.
 
 ## 15. Build order

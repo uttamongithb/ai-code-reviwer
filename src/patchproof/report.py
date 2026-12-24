@@ -188,7 +188,8 @@ def markdown(report: Report) -> str:
         *(f"- Target: {_code(target)}" for target in settings["targets"]),
         f"- Runs of each version: {settings['repeat']}",
         f"- Environment: PatchProof {environment['patchproof']}, "
-        f"{environment.get('python', 'Python ' + settings['python'])}",
+        f"{environment.get('python', 'Python ' + settings['python'])}, "
+        f"image {environment.get('image', 'not built')}",
         f"- Started: {report.started_at}",
     ]
     if environment.get("packages"):
