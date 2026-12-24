@@ -265,15 +265,15 @@ These requirements applied to the two completed experiments, which used the verd
 
 ## 17. Release checklist
 
-- [ ] All P0 requirements have automated tests or recorded evidence.
-- [ ] Setup works on a clean machine.
-- [ ] The user's working files are never changed.
-- [ ] Tests run without network access.
-- [ ] Every finding and exit code matches the rules in section 7.
-- [ ] The experiment can be reproduced from documented commands.
-- [ ] Results include missed bad patches, false alarms, and limitations.
-- [ ] No secrets or private data appear in the repository or reports.
-- [ ] Every public claim is supported by measured evidence.
+- [x] All P0 requirements have automated tests or recorded evidence.
+- [ ] Setup works on a clean machine. *Works from a fresh copy; confirm with the automated tests on GitHub for this version.*
+- [x] The user's working files are never changed.
+- [x] Tests run without network access.
+- [x] Every finding and exit code matches the rules in section 7.
+- [x] The experiment can be reproduced from documented commands.
+- [x] Results include missed bad patches, false alarms, and limitations.
+- [x] No secrets or private data appear in the repository or reports.
+- [x] Every public claim is supported by measured evidence.
 
 ## 18. Experiment decisions
 

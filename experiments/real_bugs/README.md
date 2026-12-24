@@ -62,6 +62,7 @@ Among patches with no untested lines, breaks flagged 6 of 19 wrong and 1 of 10 c
 - Only the test files that the developers changed were run, not each project's full test suite.
 - One reviewer judged whether the hidden tests were fair. Correct patches were not reviewed by hand.
 - `sympy-14248` has no correct patches. Some patches published as resolved for it failed a developer test here.
+- PatchProof 0.2.0 could count a break as caught when a test failed only because it ran without the other tests. This was found and fixed after the experiment. Rerunning the 8 `pytest-7490` patches with the fix changed none of their caught counts. The other 58 patches were not rerun.
 - These are well-known public bugs, so the AI systems may have seen the fixes in training.
 - The runs used a Podman-based stand-in for Docker without its memory, CPU, and process limits. Networking was still off.
 

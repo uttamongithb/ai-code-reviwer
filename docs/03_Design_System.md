@@ -129,11 +129,11 @@ Use plain language in the main result. Technical terms such as "mutation testing
 
 ## 8. Design acceptance checklist
 
-- [ ] The findings and the first line that needs a test are visible without scrolling the terminal.
-- [ ] Every status includes text.
-- [ ] Output is clear with color disabled.
-- [ ] `--json` output contains no extra text.
-- [ ] Every finding points to a specific line or test.
-- [ ] Skipped and failed checks explain why.
-- [ ] Reports display correctly on GitHub.
-- [ ] No output claims that a patch is correct or incorrect.
+- [ ] The findings and the first line that needs a test are visible without scrolling the terminal. *True for the examples (21 lines). A report with many gaps can be longer than a small window.*
+- [x] Every status includes text.
+- [x] Output is clear with color disabled.
+- [x] `--json` output contains no extra text.
+- [x] Every finding points to a specific line or test.
+- [x] Skipped and failed checks explain why.
+- [ ] Reports display correctly on GitHub. *GitHub's Markdown parser reads the example report correctly; still to be viewed on GitHub.*
+- [x] No output claims that a patch is correct or incorrect.

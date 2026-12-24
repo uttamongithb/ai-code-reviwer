@@ -85,16 +85,16 @@ Every percentage needs its numerator and denominator. Small samples also need a 
 
 ## 6. Definition of done
 
-- [ ] A clean setup works using only the public README.
-- [ ] All four checks run on a real repository.
-- [ ] Each exit code from 0 to 3 has a reproducible example.
-- [ ] Every finding follows the documented rules and points to its evidence.
-- [ ] Reports include commands, exit codes, durations, and checks that did not run.
-- [ ] The dataset, labels, and sources are published where licenses allow.
-- [ ] The experiment can be rerun from documented commands.
-- [ ] Missed bad patches and false alarms are published.
-- [ ] Limitations are stated next to the results.
-- [ ] No unsupported claims appear in public material.
+- [ ] A clean setup works using only the public README. *Works from a fresh copy; repeat from GitHub after this version is published.*
+- [x] All four checks run on a real repository.
+- [x] Each exit code from 0 to 3 has a reproducible example.
+- [x] Every finding follows the documented rules and points to its evidence.
+- [x] Reports include commands, exit codes, durations, and checks that did not run.
+- [x] The dataset, labels, and sources are published where licenses allow.
+- [x] The experiment can be rerun from documented commands.
+- [x] Missed bad patches and false alarms are published.
+- [x] Limitations are stated next to the results.
+- [x] No unsupported claims appear in public material.
 
 ## 7. Anti-metrics
 

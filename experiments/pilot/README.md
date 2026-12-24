@@ -65,6 +65,7 @@ Another 44 solutions had no usable code. The reasons for each disputed label are
 - One reviewer checked the labels. One was corrected from disputed to wrong after the calibration run had started, but before it had produced any verdict.
 - "Correct" means that the patch passes every hidden input. Those patches were not reviewed by hand.
 - Fifteen wrong patches in the test split are too few to measure a small effect.
+- PatchProof 0.2.0 could count a break as caught when a test failed only because it ran without the other tests. This was fixed later, and the pilot was not rerun.
 - The runs used a Podman-based stand-in for Docker without its memory, CPU, and process limits. Networking was still off.
 
 ## Decision
