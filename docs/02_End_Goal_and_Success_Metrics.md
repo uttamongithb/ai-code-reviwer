@@ -85,7 +85,7 @@ Every percentage needs its numerator and denominator. Small samples also need a 
 
 ## 6. Definition of done
 
-- [ ] A clean setup works using only the public README. *Works from a fresh copy; repeat from GitHub after this version is published.*
+- [x] A clean setup works using only the public README. *Works from a fresh copy and on GitHub's test runners.*
 - [x] All four checks run on a real repository.
 - [x] Each exit code from 0 to 3 has a reproducible example.
 - [x] Every finding follows the documented rules and points to its evidence.

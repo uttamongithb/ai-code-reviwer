@@ -266,7 +266,7 @@ These requirements applied to the two completed experiments, which used the verd
 ## 17. Release checklist
 
 - [x] All P0 requirements have automated tests or recorded evidence.
-- [ ] Setup works on a clean machine. *Works from a fresh copy; confirm with the automated tests on GitHub for this version.*
+- [x] Setup works on a clean machine. *Works from a fresh copy and on GitHub's test runners.*
 - [x] The user's working files are never changed.
 - [x] Tests run without network access.
 - [x] Every finding and exit code matches the rules in section 7.
