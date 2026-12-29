@@ -74,7 +74,7 @@ patchproof check --repo ./my-project --base COMMIT --diff change.diff --target "
 - `--base` is the commit the diff was made from. The default is `HEAD`.
 - Leave out `--target` and PatchProof suggests tests that fail before the patch and pass after it.
 - Dependencies are detected from `requirements*.txt`, `pyproject.toml`, and `setup.py`. For test extras, use `--install "pip install -e .[tests]"`.
-- Large patches take longer. Limit the work with `--max-breaks` and `--budget`.
+- Large patches take longer. Limit the work with `--max-breaks` and `--budget`. Breaks run two at a time by default; `--workers 1` runs them one by one. Each container gets `--cpus 2`, so on a 2-CPU machine use `--workers 1` or `--cpus 1` if timings look unreliable.
 - `--json` prints the result for scripts. Run `patchproof check --help` for all options.
 
 | Exit code | Meaning |
@@ -90,11 +90,16 @@ One missed break is enough for exit code 1, and some breaks cannot be caught by 
 ## Safety
 
 - Your repository is never changed. PatchProof works on temporary copies.
-- Tests run without network access, as a non-root user, on a read-only system, with memory, CPU, process, and time limits.
-- Dependencies of the original commit are installed with network access, inside a Docker build, not on your machine. That install runs the repository's own build code, so only review repositories you trust.
+- Tests run without network access, as a non-root user, on a read-only system, with memory, CPU, process, and time limits. Each file a test can write is limited to 1 GB, and the workspace is checked after each run against a 2 GB total.
+- Only the **original commit's** dependencies are installed, inside a Docker build, with network access. That install runs the repository's build code, so only review repositories you trust.
 - A patch that changes dependency files is **not** installed. Its code is tested with the original dependencies, and the report says so.
+- The Python base images are pinned by digest, and pytest is pinned to a fixed version. The report records the image and versions.
+- A repository's own Git config cannot run commands on your machine. PatchProof disables Git hooks and fsmonitor for every Git call.
 - Containers reduce risk but do not make hostile code completely safe.
-- Patched code runs in the same process as the tests, so a deliberately malicious patch could fake its results.
+- Access to Docker is effectively root on this machine. Use rootless Docker or Podman if you can. The report says when Docker runs as root.
+- Patched code runs in the same process as the tests, so a deliberately malicious patch could fake its results. PatchProof checks that the recorded results agree with pytest's exit code, and it notes when a diff changes a `conftest.py` file, but a patch that controls pytest can still mislead it.
+- Secret redaction in reports is pattern-based and best-effort. Check reports before you share them.
+- Report any security problem privately, as described in `SECURITY.md`.
 
 ## Known limits
 
