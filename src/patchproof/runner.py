@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Callable
 
 from patchproof import __version__, breaks, checks, testdiff, workspace
-from patchproof.container import Engine, SetupError, clean_text, pytest_command, stop_at_first_failure
+from patchproof.container import (
+    PYTEST_VERSION, Engine, SetupError, base_image, clean_text, pytest_command, stop_at_first_failure,
+)
 from patchproof.findings import exit_code, find, place
 from patchproof.models import EXIT_BROKEN, EXIT_UNFINISHED, Check, Evidence, Report, TestRun, UserError
 
@@ -147,7 +149,8 @@ def _collect(report, evidence, scratch, root, commit, diff_data, command, target
         report.checks.append(_test_change_check(report, evidence, base, patched, diff, None, None))
         report.checks.append(Check(BREAKS, "SKIP", "The tests could not run."))
         return
-    report.environment["image"] = f"python:{python}-slim"
+    report.environment["image"] = base_image(python)
+    report.environment["pytest"] = PYTEST_VERSION
     report.environment["python"] = engine.python_version(new_image)
     report.environment["packages"] = engine.packages(new_image)
 

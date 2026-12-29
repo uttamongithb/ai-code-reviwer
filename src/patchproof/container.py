@@ -21,6 +21,15 @@ PLUGIN_DIR = Path(__file__).parent / "container_plugin"
 LOG_LIMIT = 64 * 1024
 NOBODY = "65534:65534"
 RESULT_LIMIT = 20 * 1024 * 1024
+# Base images and the test runner are pinned, so two runs of the same patch use the same environment.
+# Digests were read from Docker Hub; update them together with the Python versions.
+PYTHON_IMAGES = {
+    "3.10": "sha256:6ff506466f8b1e981719b468cc0023b8ef000b983cdec0eafe119d01f379e31d",
+    "3.11": "sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d",
+    "3.12": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+    "3.13": "sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f",
+}
+PYTEST_VERSION = "9.0.3"
 FILE_LIMIT = 1024 ** 3  # Largest single file a container may write (bytes).
 WORKSPACE_LIMIT = 2 * 1024 ** 3  # Largest total size of a test workspace after a run (bytes).
 OUTCOMES = {"passed", "failed", "error", "skipped", "xfailed"}
@@ -66,6 +75,12 @@ class SetupError(Exception):
     def __init__(self, message: str, log: str = ""):
         super().__init__(message)
         self.log = log
+
+
+def base_image(python: str) -> str:
+    """The Python base image. Pinned by digest when PatchProof knows it, otherwise by tag."""
+    digest = PYTHON_IMAGES.get(python)
+    return f"python:{python}-slim@{digest}" if digest else f"python:{python}-slim"
 
 
 def pytest_command(command: str) -> list[str]:
@@ -163,12 +178,12 @@ class Engine:
         shutil.copytree(tree, context / "repo", symlinks=True)
         install = default_install(tree) if install is None else install
         lines = [
-            f"FROM python:{python}-slim",
+            f"FROM {base_image(python)}",
             # Exported files have no Git history, so tools that read it need a stand-in.
             "ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore "
             "SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0",
             "WORKDIR /work",
-            "RUN pip install pytest",
+            f"RUN pip install pytest=={PYTEST_VERSION}",
             "COPY repo /work",
         ]
         if install:

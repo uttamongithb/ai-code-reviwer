@@ -163,3 +163,11 @@ def test_workspace_size_is_checked(tmp_path):
     (tmp_path / "sub" / "b.bin").write_bytes(b"y" * 500)
     assert tree_size(tmp_path, 10_000) == 1500
     assert tree_size(tmp_path, 100) > 100
+
+
+def test_base_image_is_pinned_by_digest_for_known_versions():
+    from patchproof.container import PYTHON_IMAGES, base_image
+    for version, digest in PYTHON_IMAGES.items():
+        assert base_image(version) == f"python:{version}-slim@{digest}"
+        assert digest.startswith("sha256:") and len(digest) == 71
+    assert base_image("3.99") == "python:3.99-slim"
