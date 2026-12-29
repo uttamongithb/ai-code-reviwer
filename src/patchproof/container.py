@@ -21,6 +21,8 @@ PLUGIN_DIR = Path(__file__).parent / "container_plugin"
 LOG_LIMIT = 64 * 1024
 NOBODY = "65534:65534"
 RESULT_LIMIT = 20 * 1024 * 1024
+FILE_LIMIT = 1024 ** 3  # Largest single file a container may write (bytes).
+WORKSPACE_LIMIT = 2 * 1024 ** 3  # Largest total size of a test workspace after a run (bytes).
 OUTCOMES = {"passed", "failed", "error", "skipped", "xfailed"}
 
 # Best-effort: common token formats, private keys, credentials in URLs, and "password = value" lines.
@@ -209,6 +211,7 @@ class Engine:
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--memory", limits.memory, "--memory-swap", limits.memory,
             "--cpus", limits.cpus, "--pids-limit", str(limits.processes),
+            "--ulimit", f"fsize={FILE_LIMIT}",
             "--user", _container_user(),
             "--env", "HOME=/tmp", "--env", "PYTHONDONTWRITEBYTECODE=1",
             *options, image, *command,
@@ -277,6 +280,10 @@ class Engine:
                 run.timed_out = True
                 run.problem = (f"Tests timed out after {timeout:g} seconds. "
                                "Increase --timeout or choose fewer tests.")
+            elif tree_size(work, WORKSPACE_LIMIT) > WORKSPACE_LIMIT:
+                run.problem = ("The tests wrote more than "
+                               f"{WORKSPACE_LIMIT // 1024 ** 3} GB to the workspace, so the run was "
+                               "stopped and its results are not used.")
             else:
                 read_results(results / "results.json", run)
             return run
@@ -287,6 +294,19 @@ class Engine:
         for image in self._images:
             subprocess.run([self.executable, "rmi", "-f", image], capture_output=True)
         self._images.clear()
+
+
+def tree_size(path: Path, stop_above: int) -> int:
+    """Total size of the regular files under path. Stops counting once the total passes stop_above."""
+    total = 0
+    for folder, _, files in os.walk(path):
+        for name in files:
+            full = os.path.join(folder, name)
+            if not os.path.islink(full):
+                total += os.lstat(full).st_size
+                if total > stop_above:
+                    return total
+    return total
 
 
 def add_generated_files(installed: Path, original: Path, work: Path) -> None:

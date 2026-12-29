@@ -145,3 +145,21 @@ def test_ordinary_text_is_not_redacted():
     from patchproof.container import clean_text
     text = "The password field is required. Set secret_length = 3 in config. 2 tests passed."
     assert clean_text(text) == text
+
+
+def test_container_has_a_per_file_size_limit(monkeypatch):
+    from patchproof import container
+    from patchproof.container import Engine, Limits
+    seen = []
+    monkeypatch.setattr(container, "_capture", lambda command, timeout: seen.append(command) or (0, ""))
+    Engine("docker", Limits())._isolated("image", ["true"], [])
+    assert "fsize=" in " ".join(seen[0])
+
+
+def test_workspace_size_is_checked(tmp_path):
+    from patchproof.container import tree_size
+    (tmp_path / "a.bin").write_bytes(b"x" * 1000)
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "b.bin").write_bytes(b"y" * 500)
+    assert tree_size(tmp_path, 10_000) == 1500
+    assert tree_size(tmp_path, 100) > 100
