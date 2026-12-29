@@ -6,6 +6,8 @@ import hashlib
 import shutil
 import tempfile
 import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, fields, is_dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,7 +27,7 @@ TEST_CHANGES, BREAKS = "Looking for weakened tests", "Checking the changed lines
 def review(
     *, repo: Path, base: str, diff_data: bytes, diff_name: str, test_command: str,
     targets: list[str], engine: Engine, repeat: int, python: str, install: str | None,
-    budget: float = 600, max_breaks: int = 50,
+    budget: float = 600, max_breaks: int = 50, workers: int = 1,
     progress: Callable[[str], None] = lambda message: None,
 ) -> Report:
     started = time.monotonic()
@@ -41,7 +43,7 @@ def review(
             "test_command": test_command, "targets": targets, "repeat": repeat, "python": python,
             "install": install, "timeout": engine.limits.timeout,
             "memory": engine.limits.memory, "cpus": engine.limits.cpus,
-            "budget": budget, "max_breaks": max_breaks,
+            "budget": budget, "max_breaks": max_breaks, "workers": workers,
         },
         environment={"patchproof": __version__},
         started_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -54,7 +56,7 @@ def review(
     scratch = Path(tempfile.mkdtemp(prefix="patchproof-")).resolve()
     try:
         _collect(report, evidence, scratch, root, commit, diff_data, command, targets,
-                 engine, repeat, python, install, budget, max_breaks, progress)
+                 engine, repeat, python, install, budget, max_breaks, progress, workers)
     finally:
         engine.clean_up()
         shutil.rmtree(scratch, ignore_errors=True)
@@ -86,7 +88,7 @@ def _clean(value):
 
 
 def _collect(report, evidence, scratch, root, commit, diff_data, command, targets,
-             engine, repeat, python, install, budget, max_breaks, progress) -> None:
+             engine, repeat, python, install, budget, max_breaks, progress, workers=1) -> None:
     base = scratch / "base"
     workspace.export_commit(root, commit, base, scratch)
     try:
@@ -246,7 +248,7 @@ def _collect(report, evidence, scratch, root, commit, diff_data, command, target
         check = Check(BREAKS, "SKIP", "A test already fails after the patch.")
     else:
         check = _break_check(report, evidence, engine, new_image, base, patched, scratch, command,
-                             diff, after[0], budget, max_breaks, progress)
+                             diff, after[0], budget, max_breaks, progress, workers)
     check.duration = time.monotonic() - clock
     report.checks.append(check)
 
@@ -275,7 +277,8 @@ def _test_change_check(report, evidence, base: Path, patched: Path, diff, old: T
 
 
 def _break_check(report, evidence, engine, image, base, patched, scratch, command, diff,
-                 passing_run: TestRun, budget: float, max_breaks: int, progress) -> Check:
+                 passing_run: TestRun, budget: float, max_breaks: int, progress,
+                 workers: int = 1) -> Check:
     deadline = time.monotonic() + budget
 
     def stop(reason: str, status: str = "ERROR") -> Check:
@@ -329,33 +332,49 @@ def _break_check(report, evidence, engine, image, base, patched, scratch, comman
     quick = stop_at_first_failure(command)
     # A slow break is usually an endless loop, so do not wait for the full time limit.
     limit = min(engine.limits.timeout, max(10.0, traced.duration * 3))
-    unfinished = 0
     reliable: dict[tuple[str, ...], bool] = {}  # Whether some tests also pass without the others.
 
-    def attempt(select: list[str], item: breaks.Break | None = None) -> str:
-        run = engine.run_tests(image, patched, scratch / "run", quick, "", select=select,
+    def attempt(select: list[str], run_dir: Path, item: breaks.Break | None = None) -> str:
+        run = engine.run_tests(image, patched, run_dir, quick, "", select=select,
                                replace={item.file: item.source} if item else None, timeout=limit)
         return _break_result(run, select)
 
-    for number, item in enumerate(chosen, 1):
-        if number % 10 == 0:
-            progress(f"{BREAKS} ({number} of {len(chosen)})")
+    def process(item: breaks.Break) -> bool:
+        """Try one break. Returns False when the time budget ran out first."""
         if time.monotonic() >= deadline:
-            unfinished += 1
-            continue
+            return False
         select = selected[id(item)]
-        item.result = attempt(select, item)
+        # Each attempt needs its own folder, because attempts can run at the same time.
+        item.result = attempt(select, scratch / f"break-{uuid.uuid4().hex[:10]}", item)
         if item.result == breaks.CAUGHT and len(select) < len(passing):
             # A test that needs the other tests to run first would fail here even without the break.
             group = tuple(select)
             if group not in reliable:
-                reliable[group] = attempt(select) == breaks.NOT_CAUGHT
+                alone = attempt(select, scratch / f"alone-{uuid.uuid4().hex[:10]}")
+                reliable[group] = alone == breaks.NOT_CAUGHT
             if not reliable[group]:
                 select = passing
-                item.result = attempt(select, item)
+                item.result = attempt(select, scratch / f"break-{uuid.uuid4().hex[:10]}", item)
+        item.tests_run = len(select)
+        return True
+
+    processed: set[int] = set()
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futures = {pool.submit(process, item): item for item in chosen}
+        finished = 0
+        for future in as_completed(futures):
+            finished += 1
+            if future.result():
+                processed.add(id(futures[future]))
+            if finished % 10 == 0:
+                progress(f"{BREAKS} ({finished} of {len(chosen)})")
+    unfinished = len(chosen) - len(processed)
+    for item in chosen:
+        if id(item) not in processed:
+            continue
         report.breaks.append({
             "file": item.file, "line": item.line, "original": item.original, "changed": item.changed,
-            "result": item.result, "tests_run": len(select), "hint": item.hint,
+            "result": item.result, "tests_run": item.tests_run, "hint": item.hint,
         })
 
     results = [item["result"] for item in report.breaks]

@@ -36,6 +36,7 @@ class Break:
     source: bytes  # The whole file with the break applied.
     hint: str = ""
     result: str = ""
+    tests_run: int = 0
 
 
 @dataclass

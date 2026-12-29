@@ -286,3 +286,16 @@ def test_reports_hide_secrets_and_control_codes_in_code(run):
 def test_conftest_change_is_called_out(run):
     report = run(good_results(), changes={**CHANGES, "tests/conftest.py": "x = 1\n"})
     assert any("conftest.py" in note for note in report.notes)
+
+
+@pytest.mark.parametrize("workers", [1, 4])
+def test_missed_breaks_are_reported_the_same_way(run, workers):
+    # Every deliberate break goes unnoticed, so each one must be reported as missed.
+    engine = FakeEngine(good_results(), broken={"exit_code": 0, "outcomes": {NEW: "passed"}})
+    report = run(engine=engine, workers=workers)
+    assert [b["result"] for b in report.breaks] == ["not caught"]
+    assert result(report) == (1, ["missed_breaks"])
+
+
+def test_parallel_breaks_still_respect_the_budget(run):
+    assert result(run(budget=1e-9, workers=4)) == (3, ["breaks_unfinished"])

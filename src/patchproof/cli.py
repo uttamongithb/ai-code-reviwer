@@ -65,6 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="total time for deliberate breaks (default: 600)")
     check.add_argument("--max-breaks", type=_positive(int), default=50, metavar="N",
                        help="most deliberate breaks to try (default: 50)")
+    check.add_argument("--workers", type=_positive(int), default=2, metavar="N",
+                       help="deliberate breaks tested at the same time (default: 2)")
     check.add_argument("--memory", default="1g", help="container memory limit (default: 1g)")
     check.add_argument("--cpus", default="2", help="container CPU limit (default: 2)")
     check.add_argument("--output", type=Path, default=Path("patchproof-report.md"), metavar="PATH",
@@ -94,7 +96,7 @@ def _check(args: argparse.Namespace) -> int:
         diff_name="standard input" if args.diff == "-" else Path(args.diff).name,
         test_command=args.test_command, targets=args.target, engine=engine, repeat=args.repeat,
         python=args.python, install=args.install,
-        budget=args.budget, max_breaks=args.max_breaks,
+        budget=args.budget, max_breaks=args.max_breaks, workers=args.workers,
         progress=lambda message: print(f"{message}...", file=sys.stderr, flush=True),
     )
     try:
