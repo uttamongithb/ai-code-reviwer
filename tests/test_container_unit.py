@@ -122,3 +122,26 @@ def test_engine_reports_rootless_docker(monkeypatch, info, rootless):
     engine = Engine("docker", Limits())
     engine.check()
     assert engine.rootless is rootless
+
+
+@pytest.mark.parametrize("sample", [
+    "ghp_" + "a" * 36, "github_pat_" + "B" * 40, "AKIAABCDEFGHIJKLMNOP", "sk-" + "x" * 30,
+    "sk_live_" + "1" * 24, "xoxb-1234567890-abcdef", "AIza" + "Q" * 35,
+    "npm_" + "a" * 36, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+    "https://user:hunter2hunter2@example.com/repo.git",
+    "password = 'hunter2hunter2'", "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG",
+    "Authorization: Bearer abcdefghijklmnop1234",
+    "-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----",
+])
+def test_common_secret_formats_are_redacted(sample):
+    from patchproof.container import clean_text
+    cleaned = clean_text(f"before {sample} after")
+    assert "redacted" in cleaned
+    assert sample not in cleaned
+    assert "before" in cleaned and "after" in cleaned
+
+
+def test_ordinary_text_is_not_redacted():
+    from patchproof.container import clean_text
+    text = "The password field is required. Set secret_length = 3 in config. 2 tests passed."
+    assert clean_text(text) == text

@@ -23,17 +23,32 @@ NOBODY = "65534:65534"
 RESULT_LIMIT = 20 * 1024 * 1024
 OUTCOMES = {"passed", "failed", "error", "skipped", "xfailed"}
 
-_SECRETS = re.compile(
-    r"github_pat_\w{20,}|gh[pousr]_\w{20,}|AKIA[0-9A-Z]{16}|sk-[\w-]{20,}"
-    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
-    re.DOTALL,
-)
+# Best-effort: common token formats, private keys, credentials in URLs, and "password = value" lines.
+_SECRETS = [
+    (re.compile(r"github_pat_\w{20,}|gh[pousr]_\w{20,}|glpat-[\w-]{20,}"), "[redacted]"),
+    (re.compile(r"AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}"), "[redacted]"),
+    (re.compile(r"sk-[\w-]{20,}|(?:sk|rk)_(?:live|test)_[0-9a-zA-Z]{16,}"), "[redacted]"),
+    (re.compile(r"xox[abprs]-[0-9A-Za-z-]{10,}"), "[redacted]"),
+    (re.compile(r"AIza[0-9A-Za-z_-]{35}"), "[redacted]"),
+    (re.compile(r"npm_[0-9A-Za-z]{36}|pypi-[0-9A-Za-z_-]{50,}"), "[redacted]"),
+    (re.compile(r"eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}"), "[redacted]"),
+    (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}"), "Bearer [redacted]"),
+    (re.compile(r"(?<=://)[^/\s:@]+:[^/\s@]+@"), "[redacted]@"),
+    (re.compile(r"(?is)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"),
+     "[redacted]"),
+    (re.compile(r"(?i)((?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|"
+                r"private[_-]?key|aws_secret_access_key|client_secret)[\"']?\s*[:=]\s*[\"']?)"
+                r"[^\s\"',;]{6,}"), r"\1[redacted]"),
+]
 _CONTROL = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
 def clean_text(text: str) -> str:
     """Remove terminal control codes and likely secrets from untrusted text."""
-    return _SECRETS.sub("[redacted]", _CONTROL.sub("", text))
+    text = _CONTROL.sub("", text)
+    for pattern, replacement in _SECRETS:
+        text = pattern.sub(replacement, text)
+    return text
 
 
 @dataclass
