@@ -134,6 +134,10 @@ class Engine:
         if code != 0:
             raise UserError("Docker is not running, or you do not have permission to use it. "
                             "Start Docker, then run the command again.\n" + output[-500:].strip())
+        # A container escape from a root daemon gives root on this machine. Rootless Docker or
+        # Podman limits the damage, so the report says when it is not in use.
+        code, info = _capture([self.executable, "info", "--format", "{{json .SecurityOptions}}"], 30)
+        self.rootless = code == 0 and "rootless" in info
         return self.executable
 
     def build(self, tree: Path, context: Path, python: str, install: str | None) -> str:

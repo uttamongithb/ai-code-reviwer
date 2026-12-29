@@ -122,6 +122,10 @@ def _collect(report, evidence, scratch, root, commit, diff_data, command, target
         report.notes.append("The diff changes only test files.")
 
     engine.check()
+    if getattr(engine, "rootless", None) is False:
+        report.notes.append("Docker is running as root on this machine. If a container escape "
+                            "happened, the attacker would get root here. Rootless Docker or "
+                            "Podman reduces that risk.")
     progress("Installing dependencies")
     try:
         # Only the original commit is installed. A patch's own build code must not run with

@@ -110,3 +110,15 @@ def test_results_must_agree_with_pytest_exit_code(tmp_path, exit_code, outcomes,
     run = TestRun("x", exit_code=exit_code)
     read_results(path, run)
     assert (run.problem is None) is trusted
+
+
+@pytest.mark.parametrize("info, rootless", [("[\"name=seccomp\"]", False), ("[\"name=rootless\"]", True)])
+def test_engine_reports_rootless_docker(monkeypatch, info, rootless):
+    from patchproof import container
+    from patchproof.container import Engine, Limits
+    monkeypatch.setattr(container.shutil, "which", lambda name: "/usr/bin/docker")
+    replies = iter([(0, "Docker version"), (0, info)])
+    monkeypatch.setattr(container, "_capture", lambda command, timeout: next(replies))
+    engine = Engine("docker", Limits())
+    engine.check()
+    assert engine.rootless is rootless
