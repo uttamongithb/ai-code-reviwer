@@ -90,6 +90,10 @@ def _collect(report, evidence, scratch, root, commit, diff_data, command, target
     try:
         diff = workspace.load_diff(diff_data, base)
         report.source_files, report.test_files = diff.source_files, diff.test_files
+        if any(path.rsplit("/", 1)[-1] == "conftest.py" for path in diff.files):
+            report.notes.append("The diff changes a conftest.py file. Such files run inside the "
+                                "tests and can change how results are reported, so read them "
+                                "before trusting the results.")
         if not diff.files:
             raise workspace.DiffError("It does not change any files.")
 

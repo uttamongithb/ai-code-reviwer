@@ -281,3 +281,8 @@ def test_reports_hide_secrets_and_control_codes_in_code(run):
         + output.to_json(report)
     assert "[redacted]" in shown
     assert secret not in shown and "\x1b" not in shown and "\\u001b" not in shown
+
+
+def test_conftest_change_is_called_out(run):
+    report = run(good_results(), changes={**CHANGES, "tests/conftest.py": "x = 1\n"})
+    assert any("conftest.py" in note for note in report.notes)

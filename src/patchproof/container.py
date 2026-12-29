@@ -332,3 +332,10 @@ def read_results(path: Path, run: TestRun) -> None:
         return
     if run.exit_code not in (0, 1, 2, 5):
         run.problem = f"pytest did not finish normally (exit code {run.exit_code})."
+        return
+    # The recorded outcomes must agree with pytest's own exit code. This does not stop a patch
+    # that controls pytest itself, but it catches results that were edited without the exit code.
+    failed = any(value in ("failed", "error") for value in run.outcomes.values())
+    if (run.exit_code == 0 and failed) or (run.exit_code == 1 and not failed and not run.collection_errors):
+        run.problem = (f"The recorded results do not match pytest's exit code ({run.exit_code}), "
+                       "so they cannot be trusted.")

@@ -93,3 +93,20 @@ def test_generated_files_are_added_safely(tmp_path):
     assert (work / "pkg/app.py").read_text() == "patched"
     assert not (work / "pkg/removed.py").exists()  # Deleted by the diff, so it stays deleted.
     assert not list(outside.iterdir())
+
+
+@pytest.mark.parametrize("exit_code, outcomes, trusted", [
+    (0, {"t::a": "passed"}, True),
+    (1, {"t::a": "failed"}, True),
+    (0, {"t::a": "failed"}, False),   # edited to hide a failure
+    (1, {"t::a": "passed"}, False),   # edited to hide the reason for a failure
+])
+def test_results_must_agree_with_pytest_exit_code(tmp_path, exit_code, outcomes, trusted):
+    import json
+    from patchproof.container import read_results
+    from patchproof.models import TestRun
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps({"outcomes": outcomes, "collection_errors": [], "hits": {}}))
+    run = TestRun("x", exit_code=exit_code)
+    read_results(path, run)
+    assert (run.problem is None) is trusted
