@@ -87,3 +87,13 @@ def test_dependency_changes_are_detected():
     diff = workspace.Diff(b"", 1, ["requirements-dev.txt"])
     assert diff.changes_dependencies
     assert not workspace.Diff(b"", 1, ["app.py"]).changes_dependencies
+
+
+def test_repository_config_cannot_run_commands(make_repo, tmp_path):
+    """A cloned repository's own Git config must not execute anything on the reviewer's machine."""
+    repo = make_repo(FILES)
+    marker = tmp_path / "ran"
+    git(repo, "config", "core.fsmonitor", f"touch {marker}")
+    workspace.has_uncommitted_changes(repo)
+    workspace.resolve_commit(repo, "HEAD")
+    assert not marker.exists()

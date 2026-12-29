@@ -20,11 +20,17 @@ class DiffError(Exception):
     """The diff is malformed, unsafe, or does not match the base commit."""
 
 
+# The repository being reviewed is untrusted, so its own config must not run commands:
+# core.fsmonitor and hooks are disabled, and global and system config are ignored.
+_SAFE_CONFIG = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+_SAFE_ENV = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0"}
+
+
 def _git(args: list[str], cwd: Path, *, env: dict | None = None, data: bytes | None = None):
     try:
         return subprocess.run(
-            ["git", "--no-optional-locks", *args],
-            cwd=cwd, env={**os.environ, **(env or {})}, input=data, capture_output=True,
+            ["git", *_SAFE_CONFIG, "--no-optional-locks", *args],
+            cwd=cwd, env={**os.environ, **_SAFE_ENV, **(env or {})}, input=data, capture_output=True,
         )
     except FileNotFoundError:
         raise UserError("Git is not installed. Install Git, then run the command again.") from None
