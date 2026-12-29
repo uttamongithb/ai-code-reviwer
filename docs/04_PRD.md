@@ -55,7 +55,7 @@ PatchProof is a command-line tool for reviewing AI-written Python patches. It ap
 | FR-01 | P0 | **Input:** accept a local Git repository, base commit, unified diff, test command, and optional target tests. Validate inputs before running code. |
 | FR-02 | P0 | **Workspace:** copy the repository at the base commit into a disposable workspace. Never modify the user's working files. |
 | FR-03 | P0 | **Diff handling:** confirm that the diff applies cleanly, and separate its test-file changes from its source changes. |
-| FR-04 | P0 | **Environment:** install dependencies while building the container image, then run all tests with the network disabled. Record the image and package versions. |
+| FR-04 | P0 | **Environment:** install the original commit's dependencies while building the container image, then run all tests with the network disabled. Never install a patch's own dependency files, because that runs its build code with network access. Record the image and package versions. |
 | FR-05 | P0 | **Check 1, bug reproduction:** run the target tests on the original source and again on the patched source. If the diff adds the target tests, add only those test changes to the original source for the "before" run. |
 | FR-06 | P0 | **Check 2, regressions:** run the original test files before and after the source changes. Report tests that change from pass to fail. |
 | FR-07 | P0 | **Check 3, test changes:** compare test files using Python syntax trees. Report deleted tests, added skips, removed assertions, and assertions that became less strict. |
@@ -198,7 +198,7 @@ Each case needs a defined result and an automated test.
 |---|---|
 | Malicious repository or patch code | Disposable container, non-root user, no Docker socket, and no access to the user's home folder |
 | Data sent out by tests | Network disabled during test runs |
-| Malicious dependency during installation | Install inside the image build, never on the host, and without user credentials |
+| Malicious dependency during installation | Install inside the image build, never on the host, and without user credentials. Only the original commit is installed; a patch's dependency files are not |
 | Resource exhaustion | CPU, memory, process, and time limits |
 | Diff writing outside the workspace | Reject absolute paths, parent-folder paths, and unsafe links |
 | Secrets in logs | Do not pass host environment variables; redact likely secrets |

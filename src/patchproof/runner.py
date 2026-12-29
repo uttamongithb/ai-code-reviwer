@@ -120,12 +120,17 @@ def _collect(report, evidence, scratch, root, commit, diff_data, command, target
     engine.check()
     progress("Installing dependencies")
     try:
+        # Only the original commit is installed. A patch's own build code must not run with
+        # network access, so a patch that changes dependency files is tested in the original
+        # environment, and the report says so.
         old_image = engine.build(base, scratch / "image-base", python, install)
         new_image = old_image
         if diff.changes_dependencies:
-            report.notes.append("The diff changes dependency files, so the patched code was "
-                                "tested in its own environment.")
-            new_image = engine.build(patched, scratch / "image-patched", python, install)
+            report.notes.append("The diff changes dependency files. PatchProof does not install "
+                                "them, because that would run the patch's own build code with "
+                                "network access. The patched code was tested with the original "
+                                "dependencies. If a test fails because a package is missing, the "
+                                "gap may come from this, not from the patch.")
     except SetupError as error:
         evidence.run_problems.append(str(error))
         report.runs.append(TestRun("Install dependencies", problem=str(error), log=error.log))

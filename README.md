@@ -91,7 +91,8 @@ One missed break is enough for exit code 1, and some breaks cannot be caught by 
 
 - Your repository is never changed. PatchProof works on temporary copies.
 - Tests run without network access, as a non-root user, on a read-only system, with memory, CPU, process, and time limits.
-- Installing dependencies does need the network. It happens inside a Docker build, not on your machine.
+- Dependencies of the original commit are installed with network access, inside a Docker build, not on your machine. That install runs the repository's own build code, so only review repositories you trust.
+- A patch that changes dependency files is **not** installed. Its code is tested with the original dependencies, and the report says so.
 - Containers reduce risk but do not make hostile code completely safe.
 - Patched code runs in the same process as the tests, so a deliberately malicious patch could fake its results.
 

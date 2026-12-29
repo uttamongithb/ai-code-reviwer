@@ -228,10 +228,11 @@ def test_failed_setup_keeps_the_log(run):
     assert report.runs[0].log == "log"
 
 
-def test_dependency_change_builds_a_second_environment(run):
+def test_dependency_change_does_not_install_the_patch(run):
     engine = FakeEngine(good_results())
-    run(engine=engine, changes={**CHANGES, "requirements.txt": "attrs\n"})
-    assert engine.built == 2
+    report = run(engine=engine, changes={**CHANGES, "requirements.txt": "attrs\n"})
+    assert engine.built == 1
+    assert any("does not install" in note for note in report.notes)
 
 
 def test_reports_are_valid_and_escape_test_names(run):
